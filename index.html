@@ -54,7 +54,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.14</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.17</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -68,6 +68,8 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 <footer>
   <div class="seg" id="modes"><button data-m="manual">Manual</button><button data-m="auto">Auto</button></div>
   <button id="timesbtn">Times</button>
+  <label id="mtone" style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600"><input type="checkbox" id="mtonechk" style="width:22px;height:22px;accent-color:var(--acc)">Play Start Tone</label>
+  <span id="btnote" style="display:none;font-size:13px;color:var(--acc);align-items:center;gap:4px">⚠ Bluetooth delay <b id="btnoteval"></b> ms · <button id="btedit" style="min-height:36px;padding:0 8px;background:none;border:0;color:var(--acc);text-decoration:underline;font-size:13px">Edit</button></span>
   <button id="primary" class="pri">Start Camera</button>
 </footer>
 </div>
@@ -117,7 +119,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <div class="row"><button class="pri" id="runcheck">Start Camera</button></div>
   <div class="kv" id="checkkv"></div>
   <p id="verdict"></p>
-  <p>Using a Bluetooth speaker in Auto mode? It plays the tone a little late, often 0.15–0.3 s. Enter that under Settings › Speaker delay so it isn’t added to every time.</p>
+  <p>Playing the tone through Bluetooth? Choose Bluetooth under Settings › What plays the sound, and measure it once with Tap Along. The phone speaker or a wired speaker needs nothing.</p>
 </section>
 
 
@@ -152,8 +154,11 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <div class="snd"><b>My start sound</b> <small id="st-beep">none saved</small>
     <div class="row"><button data-rec="beep">Record</button><button data-up="beep">Upload File</button></div>
     <small>Silence at the start of a recording is trimmed, so the clock starts exactly when the sound does.</small></div>
-  <h3>Speaker delay</h3>
-  <p>Bluetooth speakers and earbuds play the tone late, so the clock would start before anyone hears it. Use the speaker you'll use at the pool, press <b>Tap Along</b>, and tap the pad in rhythm with the tones. Listen to the first few, then tap along with the rest. Afterward you can see each tap, fine-tune, and check it. The app works out the delay.</p>
+  <h3 id="outhead">What plays the sound?</h3>
+  <div class="seg" id="outseg" style="margin:6px 0"><button data-out="wired">Phone or Wired</button><button data-out="bt">Bluetooth</button></div>
+  <p id="outnote"></p>
+  <div id="btblock">
+  <p>Bluetooth speakers and earbuds play sound a little late. Measure it once per Bluetooth device: press <b>Tap Along</b> and tap the pad in rhythm with the tones. Listen to the first few, then tap along. Afterward you can see each tap, fine-tune, and check it.</p>
   <div class="snd">
     <div class="row"><button class="pri" id="tapgo">Tap Along</button><span id="tapmsg" style="color:#c8c8c2"></span></div>
     <div id="tappad" style="height:120px;border-radius:12px;background:#1b1b1b;border:2px dashed #444;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#888;touch-action:none;-webkit-user-select:none;user-select:none">Tap here</div>
@@ -162,6 +167,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
     <div class="row" style="justify-content:space-between;margin-top:0"><small>Clock starts earlier</small><b id="spkval" style="font-variant-numeric:tabular-nums">0 ms</b><small>Clock starts later</small></div>
     <div class="row"><button id="spkcheck">Check</button><small>Plays the tone and flashes when the clock starts. When the delay is right, they happen together.</small></div>
     <div id="syncflash" style="height:56px;border-radius:10px;background:#222;margin-top:4px"></div>
+  </div>
   </div>
   <h3>Timing and detection</h3>
   <div id="setform"></div>
@@ -188,12 +194,14 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- settings ---------- */
-const DEF={mode:'manual',det:'body',autoShow:10,autoGap:10,manualClear:0,minT:1.5,maxT:120,persist:3,sens:60,minRun:8,spk:0,cam:0,thr:0.3,
+const DEF={mode:'manual',det:'body',autoShow:10,autoGap:10,manualClear:0,manualTone:false,minT:1.5,maxT:120,persist:3,sens:60,minRun:8,spk:0,output:'wired',btDelay:0,cam:0,thr:0.3,
  delayMode:'random',delayFixed:1.5,delayMin:1.2,delayMax:2.5,announce:true,hist:true,shadow:true,splash:true,fwd:true,side:1,line:null,cap:null,tone:'mid',markSrc:'system'};
 const S={...DEF};
-try{Object.assign(S,JSON.parse(localStorage.getItem('dive15.v1')||'{}'))}catch(e){}
+let RAW={};try{RAW=JSON.parse(localStorage.getItem('dive15.v1')||'{}')||{};Object.assign(S,RAW)}catch(e){}
 if(S.mode!=='auto')S.mode='manual';
 if(S.tone==='dual')S.tone='mid';
+if(!('output' in RAW)){S.output=S.spk>=20?'bt':'wired';S.btDelay=S.spk||0}
+const spkMs=()=>S.output==='bt'?S.btDelay:0;
 if(S.autoGap===20)S.autoGap=10;
 if(!Array.isArray(S.line)||S.line.length!==4)S.line=[0.5,0.15,0.5,0.85];
 const save=()=>{try{localStorage.setItem('dive15.v1',JSON.stringify(S))}catch(e){}};
@@ -214,7 +222,6 @@ const FIELDS=[
  ['persist','Frames something must stay on the line','Higher = more splash-proof',1,8,1],
  ['sens','Sensitivity','Lower catches more, higher ignores ripples',15,200,5],
  ['minRun','Size needed on the line (%)','How much of the line must be covered',2,60,1],
- ['spk','Speaker delay (ms)','Easiest to set with Tap Along above',-100,1000,1],
  ['cam','Camera delay (ms)','Subtracted from every finish',-200,500,1],
  ['shadow','Ignore shadows','A darker patch with the same color underneath isn’t counted','chk'],
  ['splash','Ignore white splash and glare','Avoid white caps or shirts with "Anything"','chk'],
@@ -229,8 +236,8 @@ function renderSettings(){
   ?`<label class="f"><span>${l}<small>${h}</small></span><input type="checkbox" id="s-${k}" ${S[k]?'checked':''}></label>`
   :`<label class="f"><span>${l}<small>${h}</small></span><input type="number" inputmode="decimal" id="s-${k}" min="${a}" max="${b}" step="${st}" value="${S[k]}"></label>`).join('')
   +`<div class="row"><button id="resetset">Reset Settings to Defaults</button></div>`;
- FIELDS.forEach(([k,,,a])=>{const el=$('#s-'+k);el.onchange=()=>{S[k]=Array.isArray(a)?el.value:a==='chk'?el.checked:(parseFloat(el.value)||0);save();renderControls();renderLog();if(k==='spk')showSpk()}});
- $('#resetset').onclick=()=>{const keep={line:S.line,cap:S.cap,side:S.side,mode:S.mode,det:S.det,spk:S.spk,tone:S.tone,markSrc:S.markSrc};Object.assign(S,DEF,keep);save();renderSettings()};
+ FIELDS.forEach(([k,,,a])=>{const el=$('#s-'+k);el.onchange=()=>{S[k]=Array.isArray(a)?el.value:a==='chk'?el.checked:(parseFloat(el.value)||0);save();renderControls();renderLog()}});
+ $('#resetset').onclick=()=>{const keep={line:S.line,cap:S.cap,side:S.side,mode:S.mode,det:S.det,output:S.output,btDelay:S.btDelay,tone:S.tone,markSrc:S.markSrc};Object.assign(S,DEF,keep);save();renderSettings()};
  $('#tone').value=S.tone;$('#markSrc').value=S.markSrc;if($('#spkval'))showSpk();
 }
 
@@ -272,11 +279,16 @@ $$('[data-play]').forEach(b=>b.onclick=async()=>{const k=b.dataset.play;if(!ctx&
  else if(S.markSrc==='custom'){if(SND.mark)playBuf(SND.mark,ctx.currentTime+0.05);else $('#st-mark').textContent='record or upload a recording first'}
  else if(S.markSrc==='system'&&VB.mark)playBuf(VB.mark,ctx.currentTime+0.05)});
 $('#tone').onchange=e=>{S.tone=e.target.value;save()};
-function showSpk(){$('#spkval').textContent=S.spk+' ms';const sl=$('#spkslider');if(sl)sl.value=Math.max(0,Math.min(400,S.spk));const el=$('#s-spk');if(el)el.value=S.spk}
-$('#spkslider').oninput=e=>{S.spk=+e.target.value;save();showSpk()};
+function showSpk(){$('#spkval').textContent=S.btDelay+' ms';const sl=$('#spkslider');if(sl)sl.value=Math.max(0,Math.min(400,S.btDelay));
+ $$('#outseg button').forEach(b=>b.classList.toggle('on',b.dataset.out===S.output));
+ $('#btblock').style.display=S.output==='bt'?'':'none';
+ $('#outnote').textContent=S.output==='bt'?`The clock waits ${S.btDelay} ms after sending the tone, so it starts when the tone is heard.`:'No delay to set. The tone plays instantly through the phone speaker or a wired speaker.';}
+$$('#outseg button').forEach(b=>b.onclick=()=>{S.output=b.dataset.out;save();showSpk();renderControls()});
+$('#btedit').onclick=()=>{closePanels();openPanel('set');requestAnimationFrame(()=>$('#outhead').scrollIntoView({block:'start'}))};
+$('#spkslider').oninput=e=>{S.btDelay=+e.target.value;save();showSpk();renderControls()};
 let chk=0;
 function flashAt(t){const f=$('#syncflash');setTimeout(()=>{f.style.background='#ffd60a';setTimeout(()=>f.style.background='#222',150)},Math.max(0,t-performance.now()))}
-function checkTones(n){if(!ctx)return;ctx.resume();const my=++chk;let i=0;const one=()=>{if(my!==chk)return;flashAt(startTone(0.15)+S.spk);if(++i<n)setTimeout(one,1300)};one()}
+function checkTones(n){if(!ctx)return;ctx.resume();const my=++chk;let i=0;const one=()=>{if(my!==chk)return;flashAt(startTone(0.15)+spkMs());if(++i<n)setTimeout(one,1300)};one()}
 $('#spkslider').onchange=()=>checkTones(1);
 $('#spkcheck').onclick=async()=>{if(!ctx&&!await initMedia())return;checkTones(3)};
 let tapRun=null;
@@ -304,8 +316,8 @@ $('#tapgo').onclick=async()=>{
   if(d.length<5){msg.textContent='Not enough taps. Try again and tap with each tone.';return}
   d.sort((a,b)=>a-b);const med=d[Math.floor(d.length/2)],spread=d[Math.floor(d.length*0.8)]-d[Math.floor(d.length*0.2)];
   if(spread>120){msg.textContent='Taps were uneven. Try again, keeping a steady rhythm.';return}
-  S.spk=Math.max(0,Math.min(1000,Math.round(med/5)*5));save();showSpk();
-  msg.textContent=(S.spk<20?'Your speaker has almost no delay. Saved.':`Your speaker is about ${S.spk} ms late. Saved.`)+' Listen to the check:';
+  S.btDelay=Math.max(0,Math.min(1000,Math.round(med/5)*5));save();showSpk();renderControls();
+  msg.textContent=(S.btDelay<20?'This device has almost no delay. Saved.':`This Bluetooth device is about ${S.btDelay} ms late. Saved.`)+' Listen to the check:';
   setTimeout(()=>checkTones(3),600);
  },(sent[N-1]-performance.now())+800);
 };
@@ -498,7 +510,7 @@ function ready(){
  if(!S.line){setState('idle','Tap two points on the video to set the finish line');return}
  if(S.det==='cap'&&!S.cap){setState('idle','Pick the color first (Settings › Finish line)');return}
  if(S.mode==='auto'){autoOn=false;setState('ready','Press Start Auto when the athlete is ready')}
- else setState('ready','Press Start as you yell “go”. Tap two points to move the line.');
+ else setState('ready',S.manualTone?'Press Start: the clock starts with the tone. Tap two points to move the line.':'Press Start as you yell “go”. Tap two points to move the line.');
 }
 function startAuto(){autoOn=true;stopPicking();waitNext()}
 function waitNext(){cancelAll();$('#finbox').classList.remove('show');nextAuto=performance.now()+S.autoGap*1000;setState('wait','Take your mark in…')}
@@ -509,7 +521,7 @@ async function startSeq(){
  if(my!==seqId||st!=='mark')return;
  const lo=Math.min(S.delayMin,S.delayMax),hi=Math.max(S.delayMin,S.delayMax);
  const dl=S.delayMode==='fixed'?S.delayFixed:Math.round((lo+Math.random()*(hi-lo))*10)/10;
- seqTimer=setTimeout(()=>{if(my!==seqId||st!=='mark')return;go(startTone()+S.spk)},dl*1000);
+ seqTimer=setTimeout(()=>{if(my!==seqId||st!=='mark')return;go(startTone()+spkMs())},dl*1000);
 }
 function go(t){stopPicking();startPerf=t;det.cnt=0;det.lastPre=-1e9;det.prevFrame=0;setState('run','')}
 function afterResult(){
@@ -652,7 +664,7 @@ function updateCheck(){
   ['Frame timestamps',stream?(hasRVFC?(hasCapT?'<span class="ok">exact capture time</span>':'<span class="warn">frame callback</span>'):'<span class="warn">basic</span>'):'–'],
   ['Microphone',mic?'<span class="ok">on (recording)</span>':'off — only used to record sounds'],
   ['Screen stays on',wake?'<span class="ok">yes</span>':'<span class="warn">no — set Auto-Lock to Never</span>'],
-  ['Speaker delay',S.spk+' ms (Settings)']];
+  ['Sound output',S.output==='bt'?`Bluetooth, ${S.btDelay} ms delay`:'Phone or wired, no delay']];
  $('#checkkv').innerHTML=rows.map(([a,b])=>`<span>${a}</span><b>${b}</b>`).join('');
  if(stream&&!$('#verdict').dataset.fixed)$('#verdict').innerHTML=fps>=55?'<span class="ok">Great.</span> 60 fps gives about ±0.01 s.':fps>=28?'<span class="warn">Usable.</span> About 30 fps gives about ±0.02 s.':'<span class="bad">Low frame rate.</span> Close other apps, add light, or let the phone cool down.';
 }
@@ -660,6 +672,8 @@ function updateCheck(){
 /* ---------- controls ---------- */
 function renderControls(){
  $$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+ $('#mtone').style.display=S.mode==='manual'?'flex':'none';$('#mtonechk').checked=!!S.manualTone;
+ const bn=S.mode==='manual'&&S.manualTone&&S.output==='bt';$('#btnote').style.display=bn?'flex':'none';$('#btnoteval').textContent=S.btDelay;
  const p=$('#primary');let label,go=false;
  if(!stream)label='Start Camera';
  else if(S.mode==='manual'){if(st==='ready'){label='Start';go=true}else if(st==='idle')label='Start';else label='Next'}
@@ -669,9 +683,13 @@ function renderControls(){
 }
 $$('#modes button').forEach(b=>b.onclick=()=>{if(S.mode===b.dataset.m)return;S.mode=b.dataset.m;save();autoOn=false;ready()});
 let goTap=-1e9;
+$('#mtonechk').onchange=e=>{S.manualTone=e.target.checked;save();renderControls();if(e.target.checked&&ctx)ctx.resume();if(st==='ready')ready()};
 $('#primary').addEventListener('pointerdown',e=>{
  if(stream&&S.mode==='manual'&&st==='ready'){
-  const n=performance.now(),ts=e.timeStamp;go(ts>0&&ts<=n&&n-ts<500?ts:n);goTap=n;e.preventDefault();
+  const n=performance.now(),ts=e.timeStamp;
+  if(S.manualTone&&ctx){go(startTone(0.03)+spkMs())}
+  else go(ts>0&&ts<=n&&n-ts<500?ts:n);
+  goTap=n;e.preventDefault();
  }
 });
 $('#primary').onclick=async()=>{
