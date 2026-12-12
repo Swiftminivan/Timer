@@ -54,7 +54,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.17</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.18</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -510,7 +510,7 @@ function ready(){
  if(!S.line){setState('idle','Tap two points on the video to set the finish line');return}
  if(S.det==='cap'&&!S.cap){setState('idle','Pick the color first (Settings › Finish line)');return}
  if(S.mode==='auto'){autoOn=false;setState('ready','Press Start Auto when the athlete is ready')}
- else setState('ready',S.manualTone?'Press Start: the clock starts with the tone. Tap two points to move the line.':'Press Start as you yell “go”. Tap two points to move the line.');
+ else setState('ready',S.manualTone?'Press Start: the clock starts with the tone. Tap two points to move the line.':'Press Start with the start signal. Tap two points to move the line.');
 }
 function startAuto(){autoOn=true;stopPicking();waitNext()}
 function waitNext(){cancelAll();$('#finbox').classList.remove('show');nextAuto=performance.now()+S.autoGap*1000;setState('wait','Take your mark in…')}
