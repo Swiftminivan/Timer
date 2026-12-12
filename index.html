@@ -54,7 +54,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.7</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.9</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -132,6 +132,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <h3>Which side does the athlete come from?</h3>
   <p>The yellow arrow and dashed line show the side the athlete comes from. The timer only counts something that passes the dashed line first, which screens out splash and movement on the far side. If the arrow points the wrong way, switch it.</p>
   <div class="row"><button id="flip">Switch Direction</button></div>
+  <canvas id="dirprev" style="display:block;width:100%;max-width:380px;border-radius:10px;background:#111;margin:4px 0 8px"></canvas>
   <h3>What counts as crossing</h3>
   <label class="f">Detect<select id="det"><option value="body">Anything (first thing across)</option><option value="cap">One color (cap, jersey)</option></select></label>
   <div class="row"><button id="pickcap">Pick the Color</button><span id="swatch"></span></div>
@@ -333,6 +334,7 @@ async function initMedia(){
  W=320;H=Math.max(90,Math.round(320*vid.videoHeight/vid.videoWidth));pc.width=W;pc.height=H;
  ring=Array.from({length:RING},()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c});
  ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume().catch(()=>{});
+ ctx.onstatechange=audioState;
  const g=ctx.createGain();sp=ctx.createScriptProcessor(512,1,1);
  g.gain.value=0;sp.connect(g);g.connect(ctx.destination);sp.onaudioprocess=onAudio;
  lock();buildSamples();startLoop();decodeSnd('mark');decodeSnd('beep');decodeVoice();
@@ -369,6 +371,14 @@ function onAudio(e){
  level=Math.max(pk,level*0.85);
  if(hit>=0&&onsetCb){const cb=onsetCb;onsetCb=null;cb(t0+hit/sr*1000)}
 }
+function audioState(){
+ if(!ctx)return;const h=$('#hint');
+ if(ctx.state!=='running'){h.className='err';h.textContent='Sound is paused by the phone. Tap the screen to turn it back on.'}
+ else if(h.textContent.startsWith('Sound is paused'))hint('');
+}
+function ensureAudio(){if(ctx&&ctx.state!=='running'){ctx.resume().then(audioState,audioState)}}
+document.addEventListener('pointerdown',ensureAudio,true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(audioState,500)});
 function ctxToPerf(ct){const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
  if(ts&&ts.performanceTime>0&&ts.contextTime>0)return ts.performanceTime+(ct-ts.contextTime)*1000;
  return performance.now()+(ct-ctx.currentTime)*1000+((ctx.outputLatency||ctx.baseLatency||0)*1000)}
@@ -382,6 +392,7 @@ function synthTone(when,name){
  freqs.forEach(f=>{const o=ctx.createOscillator();o.type=T[1];o.frequency.value=f;o.connect(lp);o.start(when);o.stop(when+dur+0.03)});
 }
 function startTone(delay=0.08){
+ ensureAudio();
  const when=ctx.currentTime+delay;
  if(S.tone==='custom'&&SND.beep)return playBuf(SND.beep,when);
  synthTone(when,S.tone);return ctxToPerf(when);
@@ -399,6 +410,7 @@ function speakTime(sec){
 }
 function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
 function sayMark(){
+ ensureAudio();
  if(S.markSrc==='none')return Promise.resolve();
  if(S.markSrc==='custom'&&SND.mark){playBuf(SND.mark,ctx.currentTime+0.05);return sleep((0.05+SND.mark.duration)*1000)}
  if(VB.mark){playBuf(VB.mark,ctx.currentTime+0.05);return sleep((0.05+VB.mark.duration)*1000)}
@@ -549,7 +561,7 @@ function tick(){
  }
  drawOverlay();
  if($('#p-cam').classList.contains('open'))updateCheck();
- if($('#p-set').classList.contains('open')){$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line'}
+ if($('#p-set').classList.contains('open')){drawDirPrev();$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line'}
  requestAnimationFrame(tick);
 }
 
@@ -557,12 +569,8 @@ function tick(){
 let picking=null,pts=[],ptsT=0;
 function stopPicking(){if(picking||pts.length){picking=null;pts=[];hint('')}}
 function vRect(cw,ch){const vw=vid.videoWidth||16,vh=vid.videoHeight||9,s=Math.min(cw/vw,ch/vh);return{x:(cw-vw*s)/2,y:(ch-vh*s)/2,w:vw*s,h:vh*s}}
-function drawOverlay(){
- const dpr=devicePixelRatio||1,cw=stage.clientWidth,ch=stage.clientHeight;
- if(ov.width!==Math.round(cw*dpr)||ov.height!==Math.round(ch*dpr)){ov.width=Math.round(cw*dpr);ov.height=Math.round(ch*dpr)}
- oc.setTransform(dpr,0,0,dpr,0,0);oc.clearRect(0,0,cw,ch);
- const r=vRect(cw,ch),X=x=>r.x+x/W*r.w,Y=y=>r.y+y/H*r.h;
- if(L){
+function drawLineGfx(oc,X,Y){
+ if(!L)return;{
   const on=occL>=S.minRun,pon=occP>=S.minRun;
   oc.lineWidth=5;oc.strokeStyle=on?'#2ee66b':'#ffd60a';
   oc.beginPath();oc.moveTo(X(L.ax),Y(L.ay));oc.lineTo(X(L.bx),Y(L.by));oc.stroke();
@@ -574,6 +582,20 @@ function drawOverlay(){
   oc.beginPath();oc.moveTo(sx,sy);oc.lineTo(ex,ey);oc.stroke();
   const a=Math.atan2(ey-sy,ex-sx);oc.beginPath();oc.moveTo(ex,ey);oc.lineTo(ex-12*Math.cos(a-0.5),ey-12*Math.sin(a-0.5));oc.lineTo(ex-12*Math.cos(a+0.5),ey-12*Math.sin(a+0.5));oc.fill();
  }
+}
+function drawDirPrev(){
+ const c=$('#dirprev'),dpr=devicePixelRatio||1,w=c.clientWidth||300,h=Math.round(w*H/W);
+ if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.height=h+'px'}
+ const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+ if(stream)g.drawImage(pc,0,0,w,h);
+ drawLineGfx(g,x=>x/W*w,y=>y/H*h);
+}
+function drawOverlay(){
+ const dpr=devicePixelRatio||1,cw=stage.clientWidth,ch=stage.clientHeight;
+ if(ov.width!==Math.round(cw*dpr)||ov.height!==Math.round(ch*dpr)){ov.width=Math.round(cw*dpr);ov.height=Math.round(ch*dpr)}
+ oc.setTransform(dpr,0,0,dpr,0,0);oc.clearRect(0,0,cw,ch);
+ const r=vRect(cw,ch),X=x=>r.x+x/W*r.w,Y=y=>r.y+y/H*r.h;
+ drawLineGfx(oc,X,Y);
  if(pts.length===1){oc.fillStyle='#ffd60a';oc.beginPath();oc.arc(r.x+pts[0][0]*r.w,r.y+pts[0][1]*r.h,9,0,7);oc.fill()}
 }
 ov.addEventListener('pointerdown',e=>{
