@@ -148,10 +148,12 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
     <div class="row"><button data-rec="beep">Record</button><button data-up="beep">Upload File</button></div>
     <small>Silence at the start of a recording is trimmed, so the clock starts exactly when the sound does.</small></div>
   <h3>Speaker delay</h3>
-  <p>Bluetooth speakers and earbuds play the tone late, so the clock would start before anyone hears it. Tap <b>Sync Test</b>: the tone repeats and the box flashes when the clock would start. Adjust until the flash and the sound happen together.</p>
+  <p>Bluetooth speakers and earbuds play the tone late, so the clock would start before anyone hears it. Use the speaker you'll use at the pool, press <b>Tap Along</b>, and tap the pad in rhythm with the tones. Listen to the first few, then tap along with the rest. The app works out the delay.</p>
   <div class="snd">
-    <div class="row"><button id="synctest">Sync Test</button><button id="spkminus" aria-label="Less delay">− 10 ms</button><b id="spkval" style="min-width:5em;text-align:center;font-variant-numeric:tabular-nums">0 ms</b><button id="spkplus" aria-label="More delay">+ 10 ms</button></div>
-    <div id="syncflash" style="height:64px;border-radius:10px;background:#222;margin-top:8px"></div>
+    <div class="row"><button class="pri" id="tapgo">Tap Along</button><span id="tapmsg" style="color:#c8c8c2"></span></div>
+    <div id="tappad" style="height:120px;border-radius:12px;background:#1b1b1b;border:2px dashed #444;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#888;touch-action:none;-webkit-user-select:none;user-select:none">Tap here</div>
+    <label class="f" style="border:0">Fine-tune<input type="range" id="spkslider" min="0" max="400" step="5" style="width:100%;height:44px"></label>
+    <div class="row" style="justify-content:space-between;margin-top:0"><small>Clock starts earlier</small><b id="spkval" style="font-variant-numeric:tabular-nums">0 ms</b><small>Clock starts later</small></div>
   </div>
   <h3>Timing and detection</h3>
   <div id="setform"></div>
@@ -204,7 +206,7 @@ const FIELDS=[
  ['persist','Frames something must stay on the line','Higher = more splash-proof',1,8,1],
  ['sens','Sensitivity','Lower catches more, higher ignores ripples',15,200,5],
  ['minRun','Size needed on the line (%)','How much of the line must be covered',2,60,1],
- ['spk','Speaker delay (ms)','Easiest to set with Sync Test above',-100,1000,1],
+ ['spk','Speaker delay (ms)','Easiest to set with Tap Along above',-100,1000,1],
  ['cam','Camera delay (ms)','Subtracted from every finish',-200,500,1],
  ['shadow','Ignore shadows','A darker patch with the same color underneath isn’t counted','chk'],
  ['splash','Ignore white splash and glare','Avoid white caps or shirts with "Anything"','chk'],
@@ -262,19 +264,32 @@ $$('[data-play]').forEach(b=>b.onclick=async()=>{const k=b.dataset.play;if(!ctx&
  else if(S.markSrc==='custom'){if(SND.mark)playBuf(SND.mark,ctx.currentTime+0.05);else $('#st-mark').textContent='record or upload a recording first'}
  else if(S.markSrc==='system'&&VB.mark)playBuf(VB.mark,ctx.currentTime+0.05)});
 $('#tone').onchange=e=>{S.tone=e.target.value;save()};
-let syncT=null;
-function showSpk(){$('#spkval').textContent=S.spk+' ms';const el=$('#s-spk');if(el)el.value=S.spk}
-function syncBeat(){
- if(!syncT)return;const at=startTone(0.15)+S.spk,f=$('#syncflash');
- setTimeout(()=>{f.style.background='#ffd60a';setTimeout(()=>f.style.background='#222',120)},Math.max(0,at-performance.now()));
- syncT=setTimeout(syncBeat,1400);
-}
-$('#synctest').onclick=async()=>{if(!ctx&&!await initMedia())return;ctx.resume();
- if(syncT){clearTimeout(syncT);syncT=null;$('#synctest').textContent='Sync Test';$('#synctest').classList.remove('on')}
- else{syncT=1;$('#synctest').textContent='Stop Test';$('#synctest').classList.add('on');syncBeat()}};
-$('#spkminus').onclick=()=>{S.spk=Math.max(-100,S.spk-10);save();showSpk()};
-$('#spkplus').onclick=()=>{S.spk=Math.min(1000,S.spk+10);save();showSpk()};
-$$('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(syncT){clearTimeout(syncT);syncT=null;$('#synctest').textContent='Sync Test';$('#synctest').classList.remove('on')}}));
+function showSpk(){$('#spkval').textContent=S.spk+' ms';const sl=$('#spkslider');if(sl)sl.value=Math.max(0,Math.min(400,S.spk));const el=$('#s-spk');if(el)el.value=S.spk}
+$('#spkslider').oninput=e=>{S.spk=+e.target.value;save();showSpk()};
+let tapRun=null;
+$('#tapgo').onclick=async()=>{
+ if(!ctx&&!await initMedia())return;ctx.resume();
+ if(tapRun)return;
+ const N=12,IV=0.75,LEAD=4,t0=ctx.currentTime+0.6,sent=[];
+ for(let i=0;i<N;i++){const when=t0+i*IV;
+  if(S.tone==='custom'&&SND.beep)sent.push(playBuf(SND.beep,when));else{synthTone(when,S.tone);sent.push(ctxToPerf(when))}}
+ tapRun={sent,taps:[]};
+ const pad=$('#tappad'),msg=$('#tapmsg');pad.style.borderColor='#ffd60a';pad.style.color='#ffd60a';
+ $('#tapgo').disabled=true;msg.textContent='Listen…';
+ setTimeout(()=>{if(tapRun)msg.textContent='Now tap along'},(sent[LEAD-1]-performance.now())+IV*500);
+ setTimeout(()=>{
+  const r=tapRun;tapRun=null;$('#tapgo').disabled=false;pad.style.borderColor='#444';pad.style.color='#888';
+  const d=[];
+  for(let i=LEAD-1;i<N;i++){let best=null;for(const t of r.taps){const x=t-r.sent[i];if(Math.abs(x)<IV*500&&(best===null||Math.abs(x)<Math.abs(best)))best=x}if(best!==null)d.push(best)}
+  if(d.length<5){msg.textContent='Not enough taps. Try again and tap with each tone.';return}
+  d.sort((a,b)=>a-b);const med=d[Math.floor(d.length/2)],spread=d[Math.floor(d.length*0.8)]-d[Math.floor(d.length*0.2)];
+  if(spread>120){msg.textContent='Taps were uneven. Try again, keeping a steady rhythm.';return}
+  S.spk=Math.max(0,Math.min(1000,Math.round(med/5)*5));save();showSpk();
+  msg.textContent=S.spk<20?'Your speaker has almost no delay. Saved.':`Your speaker is about ${S.spk} ms late. Saved.`;
+ },(sent[N-1]-performance.now())+800);
+};
+$('#tappad').addEventListener('pointerdown',e=>{e.preventDefault();if(!tapRun)return;const n=performance.now(),ts=e.timeStamp;tapRun.taps.push(ts>0&&ts<=n&&n-ts<300?ts:n);
+ const pad=$('#tappad');pad.style.background='#333';setTimeout(()=>pad.style.background='#1b1b1b',80)});
 $('#markSrc').onchange=e=>{S.markSrc=e.target.value;save()};
 
 /* ---------- media ---------- */
