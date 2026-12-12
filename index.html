@@ -67,15 +67,15 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </div>
 <footer>
   <div class="seg" id="modes"><button data-m="manual">Manual</button><button data-m="auto">Auto</button></div>
-  <button id="clipbtn" style="display:none">Finish frame</button>
-  <button id="clearbtn">Clear history</button>
-  <button id="primary" class="pri">Start camera</button>
+  <button id="clearbtn">Clear History</button>
+  <button id="primary" class="pri">Start Camera</button>
 </footer>
 </div>
 
 <style>
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:80%;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:none;z-index:5;-webkit-user-select:text;user-select:text}
 .sheet.open{display:block}
+.sheet .x{font-size:20px;min-width:44px;padding:0}
 .sheet h2{font-size:20px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .sheet h3{font-size:17px;margin:18px 0 4px}
 .sheet p{color:#c8c8c2;margin:6px 0 12px;font-size:15px;max-width:70ch}
@@ -108,55 +108,55 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 </style>
 
 <section class="sheet" id="p-cam">
-  <h2>Camera and sound <button data-close>Done</button></h2>
-  <p>Open this page in Safari, turn off silent mode, and allow the camera and microphone when asked.</p>
-  <div class="row"><button class="pri" id="runcheck">Start camera and mic</button><button id="testbeep">Play start tone</button><button id="calib">Calibrate speaker</button></div>
+  <h2>Camera and sound <button data-close aria-label="Close" class="x">✕</button></h2>
+  <p>Open this page in Safari, turn off silent mode, and allow the camera when asked. The microphone is only used to calibrate the speaker or record your own sounds.</p>
+  <div class="row"><button class="pri" id="runcheck">Start Camera</button><button id="testbeep">Play Start Tone</button><button id="calib">Calibrate Speaker</button></div>
   <div class="kv" id="checkkv"></div>
   <div>Mic level</div>
   <div class="meter"><i id="lvl"></i></div>
   <p id="verdict"></p>
-  <p><b>Calibrate speaker</b> measures how late the start tone comes out of the speaker. Do it once per speaker, with the speaker right next to the phone. A Bluetooth speaker is often 0.15–0.3 s late, which would otherwise be added to every time in Auto mode.</p>
+  <p><b>Calibrate Speaker</b> measures how late the start tone comes out of the speaker. Do it once per speaker, with the speaker right next to the phone. A Bluetooth speaker is often 0.15–0.3 s late, which would otherwise be added to every time in Auto mode.</p>
 </section>
 
 <section class="sheet" id="p-setup">
-  <h2>Finish line <button data-close>Done</button></h2>
-  <p>Put the phone square to the finish, right on the line. Tap <b>Draw line</b>, then tap two points on the video. Keep tapping pairs to redraw it as often as you like, until you press Start.</p>
-  <div class="row"><button class="pri" id="drawline">Draw line</button></div>
+  <h2>Finish line <button data-close aria-label="Close" class="x">✕</button></h2>
+  <p>Put the phone square to the finish, right on the line. Tap <b>Draw Line</b>, then tap two points on the video. Keep tapping pairs to redraw it as often as you like, until you press Start.</p>
+  <div class="row"><button class="pri" id="drawline">Draw Line</button></div>
   <h3>Which side does the athlete come from?</h3>
   <p>The yellow arrow and dashed line show the side the athlete comes from. The timer only counts something that passes the dashed line first, which screens out splash and movement on the far side. If the arrow points the wrong way, switch it.</p>
-  <div class="row"><button id="flip">Switch direction</button></div>
+  <div class="row"><button id="flip">Switch Direction</button></div>
   <h3>What counts as crossing</h3>
   <label class="f">Detect<select id="det"><option value="body">Anything (first thing across)</option><option value="cap">One color (cap, jersey)</option></select></label>
-  <div class="row"><button id="pickcap">Pick the color</button><span id="swatch"></span></div>
+  <div class="row"><button id="pickcap">Pick the Color</button><span id="swatch"></span></div>
   <div class="kv"><span>Line covered now</span><b id="occl">–</b><span>Approach side covered now</span><b id="occp">–</b></div>
 </section>
 
 <section class="sheet" id="p-log">
-  <h2>Today's times <span class="row" style="margin:0"><button id="copylog">Copy</button><button id="clearlog">Clear</button><button data-close>Done</button></span></h2>
+  <h2>Today's times <span class="row" style="margin:0"><button id="copylog">Copy</button><button id="clearlog">Clear</button><button data-close aria-label="Close" class="x">✕</button></span></h2>
   <ul id="loglist"></ul>
 </section>
 
 <section class="sheet" id="p-set">
-  <h2>Settings <button data-close>Done</button></h2>
+  <h2>Settings <button data-close aria-label="Close" class="x">✕</button></h2>
   <div id="setform"></div>
   <h3>Sounds (Auto mode)</h3>
   <label class="f">"Take your mark"<select id="markSrc"><option value="system">System voice</option><option value="custom">My recording</option><option value="none">None</option></select></label>
   <div class="snd"><b>My "take your mark"</b> <small id="st-mark">none saved</small>
-    <div class="row"><button data-rec="mark">Record</button><button data-up="mark">Upload file</button><button data-play="mark">Play</button></div></div>
-  <label class="f">Start tone<select id="tone"><option value="dual">Starter (two-tone)</option><option value="simple">Simple beep</option><option value="custom">My sound</option></select></label>
+    <div class="row"><button data-rec="mark">Record</button><button data-up="mark">Upload File</button><button data-play="mark">Play</button></div></div>
+  <label class="f">Start tone<select id="tone"><option value="mid">Starter mid</option><option value="low">Starter low</option><option value="deep">Deep two-tone</option><option value="buzzer">Buzzer</option><option value="horn">Horn</option><option value="current">Starter high</option><option value="simple">Simple beep</option><option value="custom">My sound</option></select></label>
   <div class="snd"><b>My start sound</b> <small id="st-beep">none saved</small>
-    <div class="row"><button data-rec="beep">Record</button><button data-up="beep">Upload file</button><button data-play="beep">Play</button></div>
+    <div class="row"><button data-rec="beep">Record</button><button data-up="beep">Upload File</button><button data-play="beep">Play</button></div>
     <small>Silence at the start of a recording is trimmed, so the clock starts exactly when the sound does.</small></div>
   <input type="file" id="upfile" accept="audio/*" hidden>
 </section>
 
 <div id="clip" role="dialog" aria-label="Finish frame">
-  <div class="row" style="justify-content:space-between;margin:6px 0"><b>Finish frame</b><button id="clipclose">Done</button></div>
+  <div class="row" style="justify-content:space-between;margin:6px 0"><b>Finish frame</b><button id="clipreset">Reset</button></div>
   <div id="cliptime">0.00</div>
   <div id="clipwrap"><img id="clipimg" alt="Frame at the finish line"><canvas id="clipov"></canvas></div>
   <div id="cliplab"></div>
   <input type="range" id="cliprange" min="0" max="0" value="0" aria-label="Frame">
-  <div class="row" style="justify-content:center"><button id="clipprev">◀ Prev</button><button class="pri" id="clipuse">Use this frame</button><button id="clipnext">Next ▶</button></div>
+  <div class="row" style="justify-content:center"><button id="clipprev">◀ Prev</button><button class="pri" id="clipuse">Use This Frame</button><button id="clipnext">Next ▶</button></div>
 </div>
 
 <script>
@@ -166,10 +166,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- settings ---------- */
 const DEF={mode:'manual',det:'body',autoShow:10,autoGap:20,manualClear:0,minT:1.5,maxT:120,persist:3,sens:60,minRun:8,spk:0,cam:0,thr:0.3,
- delayMode:'random',delayFixed:1.5,delayMin:1.2,delayMax:2.5,announce:true,hist:true,shadow:true,splash:true,fwd:true,side:1,line:null,cap:null,tone:'dual',markSrc:'system'};
+ delayMode:'random',delayFixed:1.5,delayMin:1.2,delayMax:2.5,announce:true,hist:true,shadow:true,splash:true,fwd:true,side:1,line:null,cap:null,tone:'mid',markSrc:'system'};
 const S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('dive15.v1')||'{}'))}catch(e){}
 if(S.mode!=='auto')S.mode='manual';
+if(S.tone==='dual')S.tone='mid';
 const save=()=>{try{localStorage.setItem('dive15.v1',JSON.stringify(S))}catch(e){}};
 let LOG=[];try{LOG=JSON.parse(localStorage.getItem('dive15.log')||'[]')}catch(e){}
 const saveLog=()=>{try{localStorage.setItem('dive15.log',JSON.stringify(LOG.slice(0,300)))}catch(e){}};
@@ -202,7 +203,7 @@ function renderSettings(){
   :a==='chk'
   ?`<label class="f"><span>${l}<small>${h}</small></span><input type="checkbox" id="s-${k}" ${S[k]?'checked':''}></label>`
   :`<label class="f"><span>${l}<small>${h}</small></span><input type="number" inputmode="decimal" id="s-${k}" min="${a}" max="${b}" step="${st}" value="${S[k]}"></label>`).join('')
-  +`<div class="row"><button id="resetset">Reset settings to defaults</button></div>`;
+  +`<div class="row"><button id="resetset">Reset Settings to Defaults</button></div>`;
  FIELDS.forEach(([k,,,a])=>{const el=$('#s-'+k);el.onchange=()=>{S[k]=Array.isArray(a)?el.value:a==='chk'?el.checked:(parseFloat(el.value)||0);save();renderControls();renderLog()}});
  $('#resetset').onclick=()=>{const keep={line:S.line,cap:S.cap,side:S.side,mode:S.mode,det:S.det,spk:S.spk,tone:S.tone,markSrc:S.markSrc};Object.assign(S,DEF,keep);save();renderSettings()};
  $('#tone').value=S.tone;$('#markSrc').value=S.markSrc;
@@ -234,11 +235,12 @@ $$('[data-rec]').forEach(b=>b.onclick=async()=>{
  if(rec){rec.stop();return}
  if(!stream&&!await initMedia())return;
  if(!window.MediaRecorder){$('#st-'+k).textContent='recording not supported here; upload a file';return}
+ const m=await getMic();if(!m){$('#st-'+k).textContent='microphone blocked';return}
  const chunks=[];
- try{rec=new MediaRecorder(new MediaStream(stream.getAudioTracks()))}catch(e){$('#st-'+k).textContent='couldn’t start recording';return}
+ try{rec=new MediaRecorder(new MediaStream(m.getAudioTracks()))}catch(e){$('#st-'+k).textContent='couldn’t start recording';return}
  rec.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};
- rec.onstop=()=>{const type=rec.mimeType||'audio/mp4';rec=null;b.textContent='Record';b.classList.remove('on');setSnd(k,new Blob(chunks,{type}))};
- rec.start();b.textContent='Stop recording';b.classList.add('on');$('#st-'+k).textContent='recording…';
+ rec.onstop=()=>{const type=rec.mimeType||'audio/mp4';rec=null;dropMic();b.textContent='Record';b.classList.remove('on');setSnd(k,new Blob(chunks,{type}))};
+ rec.start();b.textContent='Stop Recording';b.classList.add('on');$('#st-'+k).textContent='recording…';
 });
 $$('[data-play]').forEach(b=>b.onclick=async()=>{const k=b.dataset.play;if(!ctx&&!await initMedia())return;ctx.resume();
  if(k==='beep')startTone(0.05);else if(SND.mark)playBuf(SND.mark,ctx.currentTime+0.05);else say('Take your mark')});
@@ -252,13 +254,17 @@ let W=320,H=180,stream=null,ctx=null,sp=null,hasRVFC=false,hasCapT=false,wake=nu
 const RING=96,AFTER=30;let ring=[],ringT=new Array(RING).fill(0),ri=0,fc=0,pendingClip=null;
 
 async function lock(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}}
-const getCam=()=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+const getCam=()=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},audio:false});
+let mic=null,micSrc=null;
+async function getMic(){if(mic&&mic.getAudioTracks()[0]&&mic.getAudioTracks()[0].readyState==='live')return mic;
+ try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})}catch(e){mic=null;return null}
+ try{micSrc=ctx.createMediaStreamSource(mic);micSrc.connect(sp)}catch(e){}return mic}
+function dropMic(){try{micSrc&&micSrc.disconnect()}catch(e){}try{mic&&mic.getTracks().forEach(t=>t.stop())}catch(e){}mic=null;micSrc=null;level=0}
 async function initMedia(){
  if(stream)return true;
- try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
  try{stream=await getCam()}catch(e){
   stream=null;openPanel('cam');
-  $('#verdict').innerHTML=`<span class="bad">Camera or mic blocked (${e.name||'error'}).</span> Open this page in Safari from its https link and allow camera and microphone (Settings › Safari › Camera / Microphone).`;
+  $('#verdict').innerHTML=`<span class="bad">Camera blocked (${e.name||'error'}).</span> Open this page in Safari from its https link and allow the camera (Settings › Safari › Camera).`;
   return false;
  }
  vid.srcObject=stream;await vid.play().catch(()=>{});
@@ -266,8 +272,8 @@ async function initMedia(){
  W=320;H=Math.max(90,Math.round(320*vid.videoHeight/vid.videoWidth));pc.width=W;pc.height=H;
  ring=Array.from({length:RING},()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c});
  ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume().catch(()=>{});
- const src=ctx.createMediaStreamSource(stream),g=ctx.createGain();sp=ctx.createScriptProcessor(512,1,1);
- g.gain.value=0;src.connect(sp);sp.connect(g);g.connect(ctx.destination);sp.onaudioprocess=onAudio;
+ const g=ctx.createGain();sp=ctx.createScriptProcessor(512,1,1);
+ g.gain.value=0;sp.connect(g);g.connect(ctx.destination);sp.onaudioprocess=onAudio;
  lock();buildSamples();startLoop();decodeSnd('mark');decodeSnd('beep');
  ready();
  return true;
@@ -276,7 +282,7 @@ async function restartCam(){
  if(restarting)return;restarting=true;
  try{try{stream.getTracks().forEach(t=>t.stop())}catch(e){}
   const ns=await getCam();stream=ns;vid.srcObject=ns;await vid.play().catch(()=>{});
-  if(ctx&&sp){try{ctx.createMediaStreamSource(ns).connect(sp)}catch(e){}ctx.resume().catch(()=>{})}
+  if(ctx)ctx.resume().catch(()=>{});
   if(L){L.readyL=L.readyP=false}
   if(!picking)hint('');
  }catch(e){hint('Camera stopped. Tap Camera, then Start camera and mic.')}
@@ -307,17 +313,20 @@ function ctxToPerf(ct){const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp()
  return performance.now()+(ct-ctx.currentTime)*1000}
 function playBuf(buf,when){const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start(when);return ctxToPerf(when)}
 /* two-tone starter: a 0.5 s blast of two square waves a third apart, softened a little */
-function synthTone(when,dual){
+const TONES={current:[[1000,1260],'square'],mid:[[780,980],'square'],low:[[620,780],'square'],deep:[[500,630],'square'],buzzer:[[440,554],'sawtooth'],horn:[[350,440],'sawtooth'],simple:[[1046],'square']};
+function synthTone(when,name){
  const out=ctx.createGain(),lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;lp.connect(out);out.connect(ctx.destination);
- const dur=dual?0.5:0.35,freqs=dual?[1000,1260]:[1046],v=dual?0.42:0.7;
+ const T=TONES[name]||TONES.mid,dual=T[0].length>1,dur=dual?0.5:0.35,freqs=T[0],v=dual?0.4:0.7;
  out.gain.setValueAtTime(0.0001,when);out.gain.linearRampToValueAtTime(v,when+0.003);out.gain.setValueAtTime(v,when+dur-0.02);out.gain.linearRampToValueAtTime(0.0001,when+dur);
- freqs.forEach(f=>{const o=ctx.createOscillator();o.type='square';o.frequency.value=f;o.connect(lp);o.start(when);o.stop(when+dur+0.03)});
+ freqs.forEach(f=>{const o=ctx.createOscillator();o.type=T[1];o.frequency.value=f;o.connect(lp);o.start(when);o.stop(when+dur+0.03)});
 }
 function startTone(delay=0.08){
  const when=ctx.currentTime+delay;
  if(S.tone==='custom'&&SND.beep)return playBuf(SND.beep,when);
- synthTone(when,S.tone!=='simple');return ctxToPerf(when);
+ synthTone(when,S.tone);return ctxToPerf(when);
 }
+let primed=false;
+function primeSpeech(){if(primed)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);primed=true}catch(e){}}
 function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
 function sayMark(){
  if(S.markSrc==='none')return Promise.resolve();
@@ -329,6 +338,7 @@ function sayMark(){
 async function calibrate(){
  if(!ctx){$('#verdict').textContent='Start the camera and mic first.';return}
  cancelAll();ready();
+ if(!await getMic()){$('#verdict').innerHTML='<span class="bad">Microphone blocked.</span> Calibration needs the mic for a few seconds.';return}
  $('#verdict').textContent='Calibrating… keep the speaker right next to the phone and the room quiet.';
  const res=[];
  for(let i=0;i<5;i++){
@@ -336,6 +346,7 @@ async function calibrate(){
    setTimeout(()=>{onsetCb=t=>ok(t-exp)},Math.max(0,exp-performance.now()-40));setTimeout(()=>ok(null),1600)});
   onsetCb=null;if(r!==null&&r>-40&&r<900)res.push(r);await sleep(600);
  }
+dropMic();
  if(res.length<3){$('#verdict').innerHTML='<span class="bad">Couldn’t hear the tones.</span> Turn the volume up and turn off silent mode.';return}
  res.sort((a,b)=>a-b);const m=Math.round(res[Math.floor(res.length/2)]);
  S.spk=m;save();renderSettings();
@@ -414,10 +425,10 @@ function setState(s,m){st=s;document.body.dataset.st=s;if(m!==undefined)setMsg(m
 function cancelAll(){clearTimeout(seqTimer);seqId++;onsetCb=null;try{speechSynthesis.cancel()}catch(e){}}
 function ready(){
  cancelAll();$('#finbox').classList.remove('show');$('#time').textContent='0.00';
- if(!stream){setState('idle','Tap Start camera');return}
- if(!S.line){setState('idle','Draw the finish line (Line › Draw line)');return}
+ if(!stream){setState('idle','Tap Start Camera');return}
+ if(!S.line){setState('idle','Draw the finish line (Line › Draw Line)');return}
  if(S.det==='cap'&&!S.cap){setState('idle','Pick the color first (Line)');return}
- if(S.mode==='auto'){autoOn=false;setState('ready','Press Start auto when the athlete is ready')}
+ if(S.mode==='auto'){autoOn=false;setState('ready','Press Start Auto when the athlete is ready')}
  else setState('ready','Press Start as you yell “go”');
 }
 function startAuto(){autoOn=true;stopPicking();waitNext()}
@@ -462,7 +473,8 @@ function buildClip(p0){
  for(let k=0;k<RING;k++){const i=(ri+k)%RING;if(!ringT[i])continue;const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(ring[i],0,0);list.push({c,t:ringT[i]})}
  let trig=list.findIndex(f=>f.t===p0.firstT);if(trig<0)trig=0;
  if(list[trig]&&LASTSEC&&LASTSEC.id===p0.id&&st==='result')drawFin(list[trig].c,p0.line);
- const clip={frames:[],trig,line:p0.line,start:p0.start,cam:p0.cam,sec:LASTSEC&&LASTSEC.id===p0.id?LASTSEC.sec:0,ready:false};
+ const sec0=LASTSEC&&LASTSEC.id===p0.id?LASTSEC.sec:0;
+ const clip={frames:[],trig,line:p0.line,start:p0.start,cam:p0.cam,sec:sec0,orig:{trig,sec:sec0},ready:false};
  if(!S.hist)CLIPS.clear();
  CLIPS.set(p0.id,clip);if(CLIPS.size>15)CLIPS.delete(CLIPS.keys().next().value);
  let j=0;
@@ -545,7 +557,7 @@ function updateCheck(){
   ['Camera',stream?`<span class="ok">on</span> ${set.width||vid.videoWidth}×${set.height||vid.videoHeight}`:'<span class="warn">off</span>'],
   ['Frame rate',stream?`<span class="${fc2}">${fps} fps</span> (${fps?(1000/fps).toFixed(0):'–'} ms per frame)`:'–'],
   ['Frame timestamps',stream?(hasRVFC?(hasCapT?'<span class="ok">exact capture time</span>':'<span class="warn">frame callback</span>'):'<span class="warn">basic</span>'):'–'],
-  ['Microphone',stream&&stream.getAudioTracks().length?'<span class="ok">on</span>':'–'],
+  ['Microphone',mic?'<span class="ok">on</span>':'only used to calibrate or record'],
   ['Screen stays on',wake?'<span class="ok">yes</span>':'<span class="warn">no — set Auto-Lock to Never</span>'],
   ['Speaker delay',S.spk+' ms']];
  $('#checkkv').innerHTML=rows.map(([a,b])=>`<span>${a}</span><b>${b}</b>`).join('');
@@ -557,22 +569,23 @@ function updateCheck(){
 function renderControls(){
  $$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
  const p=$('#primary');let label,go=false;
- if(!stream)label='Start camera';
+ if(!stream)label='Start Camera';
  else if(S.mode==='manual'){if(st==='ready'){label='Start';go=true}else if(st==='idle')label='Start';else label='Next'}
- else label=(st==='ready'||st==='idle')?'Start auto':'Pause';
+ else label=(st==='ready'||st==='idle')?'Start Auto':'Pause';
  p.textContent=label;p.classList.toggle('go',go);
  $('#clearbtn').style.display=S.hist?'':'none';
- $('#clipbtn').style.display=LAST&&CLIPS.has(LAST)&&CLIPS.get(LAST).ready?'':'none';
  $('#drawline').disabled=st==='run'||st==='mark';
 }
 $$('#modes button').forEach(b=>b.onclick=()=>{if(S.mode===b.dataset.m)return;S.mode=b.dataset.m;save();autoOn=false;ready()});
 let goTap=-1e9;
 $('#primary').addEventListener('pointerdown',e=>{
+ primeSpeech();
  if(stream&&S.mode==='manual'&&st==='ready'){
   const n=performance.now(),ts=e.timeStamp;go(ts>0&&ts<=n&&n-ts<500?ts:n);goTap=n;e.preventDefault();
  }
 });
 $('#primary').onclick=async()=>{
+ primeSpeech();
  if(performance.now()-goTap<800)return;
  if(!stream){if(await initMedia())closePanels();return}
  if(ctx)ctx.resume().catch(()=>{});
@@ -595,17 +608,16 @@ function renderLog(){
 }
 function clearToday(){const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();LAST=null;saveLog();renderLog();renderControls();if(st==='result'||st==='ready'||st==='idle')setMsg('History cleared. Next athlete up.')}
 let clrArm=0;
-$('#clearbtn').onclick=()=>{const b=$('#clearbtn');if(Date.now()-clrArm<3000){clrArm=0;b.textContent='Clear history';clearToday()}else{clrArm=Date.now();b.textContent='Tap again to clear';setTimeout(()=>{if(clrArm&&Date.now()-clrArm>=3000){clrArm=0;b.textContent='Clear history'}},3100)}};
+$('#clearbtn').onclick=()=>{const b=$('#clearbtn');if(Date.now()-clrArm<3000){clrArm=0;b.textContent='Clear History';clearToday()}else{clrArm=Date.now();b.textContent='Tap Again to Clear';setTimeout(()=>{if(clrArm&&Date.now()-clrArm>=3000){clrArm=0;b.textContent='Clear History'}},3100)}};
 $('#clearlog').onclick=clearToday;
 $('#copylog').onclick=async()=>{const day=new Date().toDateString();const txt=LOG.filter(r=>r.day===day).slice().reverse().map((r,i)=>`${i+1}\t${r.at}\t${r.sec.toFixed(2)}`).join('\n');try{await navigator.clipboard.writeText(txt);$('#copylog').textContent='Copied'}catch(e){$('#copylog').textContent='Copy failed'}setTimeout(()=>$('#copylog').textContent='Copy',1500)};
 let CL=null,CLID=null,ci=0;
 function openClip(id){CL=CLIPS.get(id);CLID=id;if(!CL||!CL.ready)return;clearTimeout(seqTimer);ci=CL.trig;$('#cliprange').max=CL.frames.length-1;$('#clip').classList.add('open');showClip()}
 function showClip(){
  const f=CL.frames[ci];$('#clipimg').src=f.u;$('#cliprange').value=ci;
- $('#cliptime').textContent=CL.sec.toFixed(2);
+ $('#cliptime').textContent=frameSec(ci).toFixed(2);
  const dt=f.t-CL.frames[CL.trig].t;
  $('#cliplab').innerHTML=(ci===CL.trig?'<b style="color:#2ee66b">Finish frame</b>':`${dt>0?'+':''}${(dt/1000).toFixed(3)} s from the finish frame`)+` · frame ${ci+1} of ${CL.frames.length}`;
- $('#clipuse').disabled=ci===CL.trig;
  requestAnimationFrame(()=>{
   const img=$('#clipimg'),c=$('#clipov'),w=$('#clipwrap'),dpr=devicePixelRatio||1;
   c.width=w.clientWidth*dpr;c.height=w.clientHeight*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w.clientWidth,w.clientHeight);
@@ -618,24 +630,22 @@ $('#clipimg').onload=()=>{if(CL)showClip.redraw=1};
 $('#cliprange').oninput=e=>{ci=+e.target.value;showClip()};
 $('#clipprev').onclick=()=>{if(ci>0){ci--;showClip()}};
 $('#clipnext').onclick=()=>{if(ci<CL.frames.length-1){ci++;showClip()}};
-$('#clipuse').onclick=()=>{
- const f=CL.frames[ci],pv=CL.frames[ci-1],half=pv?(f.t-pv.t)/2:0;
- const sec=Math.max(0,(f.t-half-CL.cam-CL.start)/1000);
- CL.trig=ci;CL.sec=sec;
- const r=LOG.find(x=>x.id===CLID);if(r){r.sec=+sec.toFixed(3);r.adj=true;saveLog();renderLog()}
+function frameSec(i){const f=CL.frames[i],pv=CL.frames[i-1];if(i===CL.orig.trig)return CL.orig.sec;const half=pv?(f.t-pv.t)/2:0;return Math.max(0,(f.t-half-CL.cam-CL.start)/1000)}
+function applyFrame(i,adj){
+ const sec=frameSec(i);CL.trig=i;CL.sec=sec;
+ const r=LOG.find(x=>x.id===CLID);if(r){r.sec=+sec.toFixed(3);r.adj=adj;saveLog();renderLog()}
  if(LASTSEC&&LASTSEC.id===CLID){LASTSEC.sec=sec;if(st==='result')$('#time').textContent=sec.toFixed(2)}
- showClip();
-};
+}
+$('#clipuse').onclick=()=>{applyFrame(ci,ci!==CL.orig.trig);$('#clip').classList.remove('open');refreshFin();if(st==='result')afterResult()};
+$('#clipreset').onclick=()=>{ci=CL.orig.trig;applyFrame(ci,false);showClip()};
 function refreshFin(){
  if(!(CL&&LASTSEC&&LASTSEC.id===CLID&&st==='result'))return;
  const im=new Image();im.onload=()=>drawFin(im,CL.line);im.src=CL.frames[CL.trig].u;
 }
-$('#clipclose').onclick=()=>{$('#clip').classList.remove('open');refreshFin();if(st==='result')afterResult()};
-$('#clipbtn').onclick=()=>openClip(LAST);
 $('#finbox').onclick=()=>{if(LASTSEC)openClip(LASTSEC.id)};
 
 /* ---------- boot ---------- */
-renderSettings();renderLog();paintSwatch();setState('idle','Tap Start camera');loadBlobs();
+renderSettings();renderLog();paintSwatch();setState('idle','Tap Start Camera');loadBlobs();
 if(!window.isSecureContext)setMsg('Needs https: open from your web link in Safari');
 requestAnimationFrame(tick);
 }
