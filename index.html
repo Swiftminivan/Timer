@@ -54,7 +54,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.12</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.14</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -599,7 +599,7 @@ function drawOverlay(){
  if(ov.width!==Math.round(cw*dpr)||ov.height!==Math.round(ch*dpr)){ov.width=Math.round(cw*dpr);ov.height=Math.round(ch*dpr)}
  oc.setTransform(dpr,0,0,dpr,0,0);oc.clearRect(0,0,cw,ch);
  const r=vRect(cw,ch),X=x=>r.x+x/W*r.w,Y=y=>r.y+y/H*r.h;
- drawLineGfx(oc,X,Y);
+ if(st!=='result')drawLineGfx(oc,X,Y);
  if(pts.length===1){oc.fillStyle='#ffd60a';oc.beginPath();oc.arc(r.x+pts[0][0]*r.w,r.y+pts[0][1]*r.h,9,0,7);oc.fill()}
 }
 ov.addEventListener('pointerdown',e=>{
@@ -692,14 +692,17 @@ function renderLog(){
  const day=new Date().toDateString(),today=LOG.filter(r=>r.day===day),best=today.length?Math.min(...today.map(r=>r.sec)):null;
  $('#loglist').innerHTML=!S.hist?'<li class="m">History is off (Settings › Keep history).</li>':today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}${SEL.has(r.id)?' picked':''}"><label class="sel"><input type="checkbox" data-sel="${r.id}" aria-label="Select ${r.sec.toFixed(2)}" ${SEL.has(r.id)?'checked':''}></label><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at}${r.adj?' · adjusted':''}</span>${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Frame</button>`:''}</li>`).join(''):'<li class="m">No times yet today.</li>';
  $$('[data-clip]').forEach(b=>b.onclick=()=>openClip(+b.dataset.clip));
- $$('[data-sel]').forEach(c=>c.onchange=()=>{const id=+c.dataset.sel;if(c.checked)SEL.add(id);else SEL.delete(id);c.closest('li').classList.toggle('picked',c.checked);clrArm=0;$('#clearlog').textContent='Clear'});
+ $$('[data-sel]').forEach(c=>c.onchange=()=>{const id=+c.dataset.sel;if(c.checked)SEL.add(id);else SEL.delete(id);c.closest('li').classList.toggle('picked',c.checked);clrArm=0;selLabel()});
+ selLabel();
 }
 const SEL=new Set();
+function selLabel(){const b=$('#clearlog');if(b)b.textContent=SEL.size?'Tap Again to Clear Selected':'Clear'}
 function clearSelected(){LOG=LOG.filter(r=>!SEL.has(r.id));SEL.forEach(id=>{CLIPS.delete(id);if(LAST===id)LAST=null});SEL.clear();saveLog();renderLog();renderControls()}
 function clearToday(){SEL.clear();const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();LAST=null;saveLog();renderLog();renderControls();if(st==='result'||st==='ready'||st==='idle')setMsg('Times cleared. Next athlete up.')}
 $('#timesbtn').onclick=()=>{const el=$('#p-log'),was=el.classList.contains('open');closePanels();if(!was)openPanel('log')};
 let clrArm=0;
-$('#clearlog').onclick=()=>{const b=$('#clearlog');[...SEL].forEach(id=>{if(!LOG.some(r=>r.id===id))SEL.delete(id)});if(Date.now()-clrArm<3000){clrArm=0;b.textContent='Clear';if(SEL.size)clearSelected();else clearToday()}else{clrArm=Date.now();b.textContent=SEL.size?'Tap Again to Clear Selected':'Tap Again to Clear All';setTimeout(()=>{if(clrArm&&Date.now()-clrArm>=3000){clrArm=0;b.textContent='Clear'}},3100)}};
+$('#clearlog').onclick=()=>{const b=$('#clearlog');[...SEL].forEach(id=>{if(!LOG.some(r=>r.id===id))SEL.delete(id)});if(SEL.size){clrArm=0;clearSelected();selLabel();return}
+ if(Date.now()-clrArm<3000){clrArm=0;b.textContent='Clear';clearToday()}else{clrArm=Date.now();b.textContent='Tap Again to Clear All';setTimeout(()=>{if(clrArm&&Date.now()-clrArm>=3000){clrArm=0;b.textContent='Clear'}},3100)}};
 
 $('#copylog').onclick=async()=>{const day=new Date().toDateString();const txt=LOG.filter(r=>r.day===day).slice().reverse().map((r,i)=>`${i+1}\t${r.at}\t${r.sec.toFixed(2)}`).join('\n');try{await navigator.clipboard.writeText(txt);$('#copylog').textContent='Copied'}catch(e){$('#copylog').textContent='Copy failed'}setTimeout(()=>$('#copylog').textContent='Copy',1500)};
 let CL=null,CLID=null,ci=0;
