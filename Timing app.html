@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Dive 15 timer</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f4f4f0;--dim:#8a8a85;--acc:#ffd60a;--go:#2ee66b;--blue:#3fa9ff;--panel:#141414;--line:#2a2a2a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#1e1e1e;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700}
+button.on{background:#333;border-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+header{display:flex;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 auto 0 4px;font-weight:700}
+header button{padding:0 12px;font-size:15px}
+#stage{position:relative;overflow:hidden;background:#050505}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#big{position:absolute;left:0;right:0;top:0;text-align:center;pointer-events:none;padding:8px 8px 14px;background:linear-gradient(#000d 70%,#0000)}
+#time{font-weight:800;font-variant-numeric:tabular-nums;line-height:1;font-size:clamp(72px,24vw,240px);letter-spacing:-.02em;color:var(--dim)}
+#msg{font-size:clamp(18px,4.5vw,32px);font-weight:600;min-height:1.3em}
+body[data-st=run] #time{color:var(--ink)}
+body[data-st=result] #time{color:var(--acc)}
+body[data-st=mark] #time{color:var(--blue)}
+#stage.bigview #vid{opacity:.12}
+#stage.bigview #big{top:50%;transform:translateY(-55%);background:none}
+#stage.bigview #time{font-size:clamp(96px,34vw,420px)}
+#hint{position:absolute;left:10px;right:10px;bottom:10px;text-align:center;font-size:15px;color:var(--acc);pointer-events:none;text-shadow:0 1px 3px #000}
+footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:#161616}
+.seg button.on{background:var(--acc);color:#000;font-weight:700}
+#primary{margin-left:auto;min-width:130px}
+body.manual[data-st=ready] #primary{flex:1;min-height:96px;font-size:40px;font-weight:800;background:var(--go);border-color:var(--go)}
+</style>
+<div id="app">
+<header>
+  <h1>Dive 15 timer</h1>
+  <button data-p="check">Check</button>
+  <button data-p="setup">Line</button>
+  <button data-p="log">Log</button>
+  <button data-p="set">Settings</button>
+  <button id="bigbtn" aria-pressed="false">Big</button>
+</header>
+<div id="stage">
+  <video id="vid" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
+  <div id="big"><div id="time">0.00</div><div id="msg">Tap Check to start the camera</div></div>
+  <div id="hint"></div>
+</div>
+<footer>
+  <div class="seg" id="modes">
+    <button data-m="auto">Auto</button><button data-m="sound">Sound</button><button data-m="tap">Tap</button><button data-m="manual">Manual</button>
+  </div>
+  <button id="clearbtn">Clear history</button>
+  <button id="primary" class="pri">Start session</button>
+</footer>
+</div>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:78%;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:none;z-index:5;-webkit-user-select:text;user-select:text}
+.sheet.open{display:block}
+.sheet h2{font-size:20px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sheet p{color:#c8c8c2;margin:6px 0 12px;font-size:15px;max-width:70ch}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:10px 0;font-size:15px}
+.kv b{font-variant-numeric:tabular-nums}
+.ok{color:var(--go)}.warn{color:var(--acc)}.bad{color:#ff5a5a}
+.meter{height:12px;background:#222;border-radius:6px;overflow:hidden;margin:6px 0 12px}
+.meter i{display:block;height:100%;width:0;background:var(--go)}
+label.f{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #222;font-size:15px}
+label.f small{display:block;color:var(--dim);font-size:13px}
+label.f input[type=number],label.f select{width:92px;min-height:40px;font-size:16px;background:#0c0c0c;border:1px solid var(--line);border-radius:8px;padding:0 8px}
+label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
+#loglist{list-style:none;margin:8px 0;padding:0}
+#loglist li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #222}
+#loglist .t{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;width:4.2em}
+#loglist .best .t{color:var(--acc)}
+#loglist .m{color:var(--dim);font-size:14px;margin-right:auto}
+#swatch{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:inline-block}
+#clip{position:fixed;inset:0;background:#000;z-index:9;display:none;flex-direction:column;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+#clip.open{display:flex}
+#clipwrap{position:relative;flex:1;display:flex;align-items:center;justify-content:center}
+#clipimg{max-width:100%;max-height:100%}
+#clipov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#cliplab{text-align:center;font-size:18px;padding:8px;font-variant-numeric:tabular-nums}
+#cliprange{width:100%;height:44px}
+</style>
+
+<section class="sheet" id="p-check">
+  <h2>Self-check <button data-close>Done</button></h2>
+  <p>Open this page directly in Safari, turn off silent mode (the side switch), and allow camera and microphone when asked.</p>
+  <div class="row"><button class="pri" id="runcheck">Start camera and mic</button><button id="testbeep">Test beep</button><button id="calib">Calibrate speaker</button></div>
+  <div class="kv" id="checkkv"></div>
+  <div>Mic level (whistle or clap to test)</div>
+  <div class="meter"><i id="lvl"></i></div>
+  <p id="verdict"></p>
+</section>
+
+<section class="sheet" id="p-setup">
+  <h2>Finish line <button data-close>Done</button></h2>
+  <p>Put the phone at the 15m mark, square to the pool. Tap <b>Draw line</b>, then tap two points across one lane on the 15m mark. The dashed line shows where the swimmer comes from; flip it if it's on the wrong side.</p>
+  <div class="row"><button class="pri" id="drawline">Draw line</button><button id="flip">Flip approach side</button></div>
+  <label class="f">Detection<select id="det"><option value="body">Body (first thing across)</option><option value="cap">Cap color</option></select></label>
+  <div class="row" style="align-items:center"><button id="pickcap">Pick cap color</button><span id="swatch"></span></div>
+  <div class="kv"><span>Line covered now</span><b id="occl">–</b><span>Approach zone covered now</span><b id="occp">–</b></div>
+  <p>Test it anywhere: draw a line, choose <b>Tap</b> mode, start, and move your hand across the line after the beep.</p>
+</section>
+
+<section class="sheet" id="p-log">
+  <h2>Today's swims <span class="row" style="margin:0"><button id="copylog">Copy</button><button id="clearlog">Clear</button><button data-close>Done</button></span></h2>
+  <ul id="loglist"></ul>
+</section>
+
+<section class="sheet" id="p-set">
+  <h2>Settings <button data-close>Done</button></h2>
+  <div id="setform"></div>
+</section>
+
+<div id="clip" role="dialog" aria-label="Proof clip">
+  <div class="row" style="justify-content:space-between"><b style="align-self:center">Proof clip</b><button id="clipclose">Close</button></div>
+  <div id="clipwrap"><img id="clipimg" alt="Frame from the finish"><canvas id="clipov"></canvas></div>
+  <div id="cliplab"></div>
+  <input type="range" id="cliprange" min="0" max="0" value="0" aria-label="Frame">
+  <div class="row" style="justify-content:center"><button id="clipprev">◀ Prev</button><button id="clipnext">Next ▶</button></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- settings ---------- */
+const DEF={mode:'auto',det:'body',interval:25,hold:10,minT:2.5,maxT:30,persist:3,sens:60,minRun:8,spk:0,cam:0,dist:15,thr:0.3,announce:true,hist:true,delayMode:'random',delayFixed:1.5,delayMin:1.2,delayMax:2.5,splash:true,fwd:true,side:1,line:null,cap:null};
+const S={...DEF};
+try{Object.assign(S,JSON.parse(localStorage.getItem('dive15.v1')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('dive15.v1',JSON.stringify(S))}catch(e){}};
+let LOG=[];try{LOG=JSON.parse(localStorage.getItem('dive15.log')||'[]')}catch(e){}
+const saveLog=()=>{try{localStorage.setItem('dive15.log',JSON.stringify(LOG.slice(0,300)))}catch(e){}};
+const CLIPS=new Map();let LAST=null;
+
+const FIELDS=[
+ ['delayMode','Beep after “take your mark”','Fixed delay, or random within a range',[['random','Random range'],['fixed','Fixed']]],
+ ['delayFixed','Fixed delay (s)','To the tenth',0.3,10,0.1],
+ ['delayMin','Random delay: shortest (s)','',0.3,10,0.1],
+ ['delayMax','Random delay: longest (s)','',0.3,10,0.1],
+ ['interval','Auto mode: seconds between starts','Time to climb out and get on the block',5,120,1],
+ ['hold','Seconds to show the result','Then it resets',3,60,1],
+ ['minT','Ignore finishes before (s)','Stops the dive splash from stopping the clock',0.5,10,0.1],
+ ['maxT','Give up after (s)','Resets if nobody crosses',5,120,1],
+ ['persist','Frames the body must stay on the line','Higher = more splash-proof',1,8,1],
+ ['sens','Body sensitivity','Lower catches more, higher ignores ripples',15,200,5],
+ ['minRun','Size needed on the line (%)','How much of the line must be covered',2,60,1],
+ ['thr','Sound mode trigger level','0.05 very sensitive, 0.9 very loud only',0.05,0.95,0.05],
+ ['dist','Sound mode: distance from start to phone (m)','Corrects for the speed of sound',0,50,1],
+ ['spk','Speaker delay (ms)','Set by Calibrate speaker; Bluetooth is often 150–300',-100,1000,1],
+ ['cam','Camera delay (ms)','Subtracted from every finish',-200,500,1],
+ ['splash','Ignore white splash and glare','Avoid white caps in Body mode','chk'],
+ ['fwd','Require approach from the dashed side','Rejects things that don’t come down the lane','chk'],
+ ['announce','Speak the time out loud','','chk'],
+ ['hist','Keep history','Off: just show each time, no log or best','chk']
+];
+function renderSettings(){
+ $('#setform').innerHTML=FIELDS.map(([k,l,h,a,b,st])=>Array.isArray(a)
+  ?`<label class="f"><span>${l}<small>${h}</small></span><select id="s-${k}">${a.map(([v,t])=>`<option value="${v}" ${S[k]===v?'selected':''}>${t}</option>`).join('')}</select></label>`
+  :a==='chk'
+  ?`<label class="f"><span>${l}<small>${h}</small></span><input type="checkbox" id="s-${k}" ${S[k]?'checked':''}></label>`
+  :`<label class="f"><span>${l}<small>${h}</small></span><input type="number" inputmode="decimal" id="s-${k}" min="${a}" max="${b}" step="${st}" value="${S[k]}"></label>`).join('')
+  +`<div class="row"><button id="resetset">Reset to defaults</button></div>`;
+ FIELDS.forEach(([k,,,a])=>{const el=$('#s-'+k);el.onchange=()=>{S[k]=Array.isArray(a)?el.value:a==='chk'?el.checked:(parseFloat(el.value)||0);save();renderControls();renderLog();};});
+ $('#resetset').onclick=()=>{const keep={line:S.line,cap:S.cap,side:S.side,mode:S.mode,det:S.det};Object.assign(S,DEF,keep);save();renderSettings();};
+}
+
+/* ---------- media ---------- */
+const vid=$('#vid'), ov=$('#ov'), oc=ov.getContext('2d'), stage=$('#stage');
+const pc=document.createElement('canvas'), px=pc.getContext('2d',{willReadFrequently:true});
+let W=320,H=180,stream=null,ctx=null,hasRVFC=false,hasCapT=false,wake=null;
+const RING=14; let ring=[],ringT=new Array(RING).fill(0),ri=0;
+
+async function lock(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}}
+document.addEventListener('visibilitychange',()=>{if(stream)lock()});
+
+async function initMedia(){
+ if(stream)return true;
+ try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ }catch(e){
+  stream=null;
+  $('#verdict').innerHTML=`<span class="bad">Camera or mic blocked (${e.name||'error'}).</span> Open this page directly in Safari over https, not inside another app, and allow camera and microphone. Check Settings › Safari › Camera / Microphone.`;
+  return false;
+ }
+ vid.srcObject=stream;
+ await vid.play().catch(()=>{});
+ await new Promise(r=>{if(vid.videoWidth)r();else vid.addEventListener('loadedmetadata',r,{once:true})});
+ W=320;H=Math.max(90,Math.round(320*vid.videoHeight/vid.videoWidth));pc.width=W;pc.height=H;
+ ring=Array.from({length:RING},()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c});
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ await ctx.resume().catch(()=>{});
+ const src=ctx.createMediaStreamSource(stream), sp=ctx.createScriptProcessor(512,1,1), g=ctx.createGain();
+ g.gain.value=0;src.connect(sp);sp.connect(g);g.connect(ctx.destination);sp.onaudioprocess=onAudio;
+ lock();buildSamples();startLoop();
+ setMsg('Camera on. Draw the finish line, then Start session.');
+ return true;
+}
+
+/* ---------- audio ---------- */
+let level=0,onsetCb=null;
+function onAudio(e){
+ const d=e.inputBuffer.getChannelData(0),sr=e.inputBuffer.sampleRate;
+ const t0=performance.now()-d.length/sr*1000;
+ let pk=0,hit=-1;
+ for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;if(hit<0&&a>S.thr)hit=i;}
+ level=Math.max(pk,level*0.85);
+ if(hit>=0&&onsetCb){const cb=onsetCb;onsetCb=null;cb(t0+hit/sr*1000);}
+}
+function ctxToPerf(ct){
+ const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
+ if(ts&&ts.performanceTime>0&&ts.contextTime>0)return ts.performanceTime+(ct-ts.contextTime)*1000;
+ return performance.now()+(ct-ctx.currentTime)*1000;
+}
+function beep(delay=0.08,f=1046,dur=0.35){
+ const when=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();
+ o.type='square';o.frequency.value=f;
+ g.gain.setValueAtTime(0.0001,when);g.gain.linearRampToValueAtTime(0.7,when+0.003);
+ g.gain.setValueAtTime(0.7,when+dur-0.02);g.gain.linearRampToValueAtTime(0.0001,when+dur);
+ o.connect(g);g.connect(ctx.destination);o.start(when);o.stop(when+dur+0.03);
+ return ctxToPerf(when);
+}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+async function calibrate(){
+ if(!ctx){$('#verdict').textContent='Start camera and mic first.';return}
+ stopSession();
+ $('#verdict').textContent='Calibrating… keep the speaker next to the phone and the room quiet.';
+ const res=[];
+ for(let i=0;i<5;i++){
+  const r=await new Promise(ok=>{
+   const exp=beep(0.25);
+   setTimeout(()=>{onsetCb=t=>ok(t-exp)},Math.max(0,exp-performance.now()-40));
+   setTimeout(()=>ok(null),1600);
+  });
+  onsetCb=null;
+  if(r!==null&&r>-40&&r<900)res.push(r);
+  await sleep(500);
+ }
+ if(res.length<3){$('#verdict').innerHTML='<span class="bad">Couldn’t hear the beeps.</span> Turn the volume up, turn off silent mode, or lower the Sound trigger level in Settings.';return}
+ res.sort((a,b)=>a-b);const m=Math.round(res[Math.floor(res.length/2)]);
+ S.spk=m;save();renderSettings();
+ $('#verdict').innerHTML=`<span class="ok">Speaker delay set to ${m} ms</span> (spread ${Math.round(res[res.length-1]-res[0])} ms). Recalibrate if you switch speakers.`;
+}
+
+/* ---------- finish line geometry ---------- */
+let L=null;
+function buildSamples(){
+ L=null;
+ if(!S.line)return;
+ const ax=S.line[0]*W,ay=S.line[1]*H,bx=S.line[2]*W,by=S.line[3]*H,len=Math.hypot(bx-ax,by-ay);
+ if(len<8)return;
+ const n=Math.round(len),dx=(bx-ax)/len,dy=(by-ay)/len,nx=-dy,ny=dx,D=Math.max(8,W*0.05)*S.side;
+ const mk=off=>{const a=new Int32Array(n*3);for(let i=0;i<n;i++)for(let k=-1;k<=1;k++){
+  let x=Math.round(ax+dx*i+nx*(off+k*1.5)),y=Math.round(ay+dy*i+ny*(off+k*1.5));
+  x=Math.min(W-1,Math.max(0,x));y=Math.min(H-1,Math.max(0,y));a[i*3+k+1]=(y*W+x)*4;}return a};
+ const li=mk(0),pi=mk(D);
+ L={li,pi,bgL:new Float32Array(li.length*3),bgP:new Float32Array(pi.length*3),readyL:false,readyP:false,ax,ay,bx,by,nx,ny,D};
+}
+function hueSat(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn;let h=0;
+ if(c){if(mx===r)h=((g-b)/c+6)%6;else if(mx===g)h=(b-r)/c+2;else h=(r-g)/c+4;}
+ return [h*60,mx?c/mx:0,mx];}
+function capMatch(r,g,b){if(!S.cap)return false;const [h,s,v]=hueSat(r,g,b);const dh=Math.min(Math.abs(h-S.cap.h),360-Math.abs(h-S.cap.h));return dh<22&&s>Math.max(0.3,S.cap.s*0.55)&&v>45}
+function zone(d,idx,bg,init){
+ const n=idx.length/3;let run=0,best=0;
+ for(let i=0;i<n;i++){
+  let f=false;
+  for(let k=0;k<3;k++){
+   const j=i*3+k,p=idx[j],r=d[p],g=d[p+1],b=d[p+2],o=j*3;
+   if(init){bg[o]=r;bg[o+1]=g;bg[o+2]=b}
+   let fg;
+   if(S.det==='cap')fg=capMatch(r,g,b);
+   else{const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    fg=Math.abs(r-bg[o])+Math.abs(g-bg[o+1])+Math.abs(b-bg[o+2])>S.sens&&!(S.splash&&mn>165&&mx-mn<50);}
+   if(fg)f=true;
+   else{bg[o]+=(r-bg[o])*0.08;bg[o+1]+=(g-bg[o+1])*0.08;bg[o+2]+=(b-bg[o+2])*0.08}
+  }
+  if(f){run++;if(run>best)best=run}else run=0;
+ }
+ return best/n*100;
+}
+
+/* ---------- frame loop + detection ---------- */
+let occL=0,occP=0,fpsN=0,fps=0,lastFrameT=0;
+const det={cnt:0,first:0,prev:0,firstRi:0,lastPre:-1e9};
+function frame(now,meta){
+ const t=(meta&&meta.captureTime)?(hasCapT=true,meta.captureTime):now;
+ fpsN++;
+ px.drawImage(vid,0,0,W,H);
+ ring[ri].getContext('2d').drawImage(pc,0,0);ringT[ri]=t;const thisRi=ri;ri=(ri+1)%RING;
+ if(L){
+  const d=px.getImageData(0,0,W,H).data;
+  occL=zone(d,L.li,L.bgL,!L.readyL);L.readyL=true;
+  occP=zone(d,L.pi,L.bgP,!L.readyP);L.readyP=true;
+  if(st==='run')detect(t,thisRi);
+ }
+ lastFrameT=t;
+}
+function startLoop(){
+ if(vid.requestVideoFrameCallback){hasRVFC=true;const f=(n,m)=>{frame(n,m);vid.requestVideoFrameCallback(f)};vid.requestVideoFrameCallback(f)}
+ else{let lt=-1;const f=n=>{if(vid.currentTime!==lt){lt=vid.currentTime;frame(n,null)}requestAnimationFrame(f)};requestAnimationFrame(f)}
+ setInterval(()=>{fps=fpsN;fpsN=0},1000);
+}
+function detect(t,thisRi){
+ const el=(t-startPerf)/1000;
+ if(occP>=S.minRun)det.lastPre=t;
+ if(el<S.minT){det.cnt=0;return}
+ if(occL>=S.minRun){
+  if(det.cnt===0){det.first=t;det.prev=det.prevFrame||t;det.firstRi=thisRi}
+  det.cnt++;
+  if(det.cnt>=S.persist){
+   if(S.fwd&&S.det!=='cap'&&det.lastPre<det.first-1000){det.cnt=0}
+   else{finish(det.first-(det.first-det.prev)/2-S.cam);return}
+  }
+ }else det.cnt=0;
+ det.prevFrame=t;
+}
+
+/* ---------- session state ---------- */
+let st='idle',startPerf=0,nextAuto=0,seqTimer=null;
+function setMsg(m){$('#msg').textContent=m}
+function setState(s,m){st=s;document.body.dataset.st=s;if(m!==undefined)setMsg(m);renderControls()}
+function stopSession(){clearTimeout(seqTimer);onsetCb=null;try{speechSynthesis.cancel()}catch(e){}setState('idle','Stopped');}
+function ready(){
+ clearTimeout(seqTimer);onsetCb=null;
+ if(!S.line){setState('idle','Draw the finish line first (Line)');return}
+ if(S.det==='cap'&&!S.cap){setState('idle','Pick the cap color first (Line)');return}
+ if(S.mode==='auto'){nextAuto=performance.now()+S.interval*1000;setState('ready','Get on the block')}
+ else if(S.mode==='sound'){setState('listen','Waiting for the start signal');setTimeout(()=>{if(st==='listen')onsetCb=t=>{if(st==='listen')go(t-S.dist/343*1000)}},400)}
+ else if(S.mode==='manual')setState('ready','Hit GO as you yell “go”');
+ else setState('ready','Tap Start, then dive on the beep');
+}
+function startSeq(){
+ if(!ctx)return;
+ setState('mark','Take your mark');say('Take your mark');
+ const lo=Math.min(S.delayMin,S.delayMax),hi=Math.max(S.delayMin,S.delayMax);
+ const dl=S.delayMode==='fixed'?S.delayFixed:Math.round((lo+Math.random()*(hi-lo))*10)/10;
+ /* ~1.4 s for the words, then the chosen delay */
+ seqTimer=setTimeout(()=>{if(st!=='mark')return;go(beep()+S.spk)},1400+dl*1000);
+}
+function go(t){startPerf=t;det.cnt=0;det.lastPre=-1e9;det.prevFrame=0;setState('run','')}
+function finish(tf){
+ const sec=Math.max(0,(tf-startPerf)/1000);
+ const frames=[];let trig=0;
+ for(let k=0;k<RING;k++){const i=(ri+k)%RING;if(!ringT[i])continue;if(i===det.firstRi)trig=frames.length;frames.push({u:ring[i].toDataURL('image/jpeg',0.75),t:ringT[i]})}
+ const id=Date.now(),day=new Date().toDateString();
+ CLIPS.set(id,{frames,trig,line:S.line.slice(),side:S.side});
+ $('#time').textContent=sec.toFixed(2);
+ if(!S.hist){CLIPS.clear();CLIPS.set(id,{frames,trig,line:S.line.slice(),side:S.side});LAST=id;setState('result','');if(S.announce)say(sec.toFixed(2));seqTimer=setTimeout(ready,S.hold*1000);return}
+ const todays=LOG.filter(r=>r.day===day).map(r=>r.sec);
+ const best=!todays.length||sec<Math.min(...todays);
+ LOG.unshift({id,day,sec:+sec.toFixed(3),at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),det:S.det});
+ saveLog();renderLog();
+ $('#time').textContent=sec.toFixed(2);
+ setState('result',best?'Best today!':'Best today '+Math.min(...todays).toFixed(2));
+ if(S.announce)say(sec.toFixed(2));
+ seqTimer=setTimeout(ready,S.hold*1000);
+}
+
+/* ---------- display tick ---------- */
+function tick(){
+ const now=performance.now();
+ if(st==='run'){
+  const el=Math.max(0,(now-startPerf)/1000);
+  $('#time').textContent=el.toFixed(1)+(el<10?'':'');
+  if(el>S.maxT){setState('result','No finish detected');$('#time').textContent='–';seqTimer=setTimeout(ready,2500)}
+ }else if(st==='ready'&&S.mode==='auto'){
+  const left=Math.ceil((nextAuto-now)/1000);
+  $('#time').textContent=left>0?String(left):'0';
+  if(now>=nextAuto)startSeq();
+ }else if(st==='ready'||st==='listen'||st==='idle'){if(!/\d\.\d\d/.test($('#time').textContent)||st!=='idle')$('#time').textContent='0.00'}
+ else if(st==='mark')$('#time').textContent='0.00';
+ drawOverlay();
+ if($('#p-check').classList.contains('open'))updateCheck();
+ if($('#p-setup').classList.contains('open')){$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line'}
+ requestAnimationFrame(tick);
+}
+
+/* ---------- overlay ---------- */
+let picking=null,pts=[];
+function vRect(cw,ch){const vw=vid.videoWidth||16,vh=vid.videoHeight||9,s=Math.min(cw/vw,ch/vh);return{x:(cw-vw*s)/2,y:(ch-vh*s)/2,w:vw*s,h:vh*s}}
+function drawOverlay(){
+ const dpr=devicePixelRatio||1,cw=stage.clientWidth,ch=stage.clientHeight;
+ if(ov.width!==Math.round(cw*dpr)||ov.height!==Math.round(ch*dpr)){ov.width=Math.round(cw*dpr);ov.height=Math.round(ch*dpr)}
+ oc.setTransform(dpr,0,0,dpr,0,0);oc.clearRect(0,0,cw,ch);
+ const r=vRect(cw,ch),X=x=>r.x+x/W*r.w,Y=y=>r.y+y/H*r.h;
+ if(L){
+  const on=occL>=S.minRun,pon=occP>=S.minRun;
+  oc.lineWidth=5;oc.strokeStyle=on?'#2ee66b':'#ffd60a';
+  oc.beginPath();oc.moveTo(X(L.ax),Y(L.ay));oc.lineTo(X(L.bx),Y(L.by));oc.stroke();
+  const ox=L.nx*L.D,oy=L.ny*L.D;
+  oc.setLineDash([8,6]);oc.lineWidth=3;oc.strokeStyle=pon?'#3fa9ff':'#ffffff88';
+  oc.beginPath();oc.moveTo(X(L.ax+ox),Y(L.ay+oy));oc.lineTo(X(L.bx+ox),Y(L.by+oy));oc.stroke();oc.setLineDash([]);
+  const mx=(L.ax+L.bx)/2,my=(L.ay+L.by)/2,sx=X(mx+ox*2.2),sy=Y(my+oy*2.2),ex=X(mx+ox*0.4),ey=Y(my+oy*0.4);
+  oc.strokeStyle='#ffd60a';oc.fillStyle='#ffd60a';oc.lineWidth=3;
+  oc.beginPath();oc.moveTo(sx,sy);oc.lineTo(ex,ey);oc.stroke();
+  const a=Math.atan2(ey-sy,ex-sx);oc.beginPath();oc.moveTo(ex,ey);oc.lineTo(ex-12*Math.cos(a-0.5),ey-12*Math.sin(a-0.5));oc.lineTo(ex-12*Math.cos(a+0.5),ey-12*Math.sin(a+0.5));oc.fill();
+ }
+ if(picking==='line'&&pts.length===1){oc.fillStyle='#ffd60a';oc.beginPath();oc.arc(r.x+pts[0][0]*r.w,r.y+pts[0][1]*r.h,8,0,7);oc.fill()}
+}
+ov.addEventListener('pointerdown',e=>{
+ if(!picking)return;
+ const b=ov.getBoundingClientRect(),r=vRect(b.width,b.height);
+ const nx=Math.min(1,Math.max(0,(e.clientX-b.left-r.x)/r.w)),ny=Math.min(1,Math.max(0,(e.clientY-b.top-r.y)/r.h));
+ if(picking==='line'){
+  pts.push([nx,ny]);
+  if(pts.length===2){S.line=[pts[0][0],pts[0][1],pts[1][0],pts[1][1]];save();buildSamples();picking=null;pts=[];hint('');openPanel('setup')}
+  else hint('Now tap the other end of the line');
+ }else if(picking==='cap'){
+  const x=Math.round(nx*W),y=Math.round(ny*H),d=px.getImageData(Math.max(0,x-2),Math.max(0,y-2),5,5).data;
+  let R=0,G=0,B=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}const c=d.length/4;R/=c;G/=c;B/=c;
+  const [h,s]=hueSat(R,G,B);S.cap={h,s,rgb:`rgb(${R|0},${G|0},${B|0})`};save();
+  picking=null;hint(s<0.3?'That color is too washed-out to track. Try a brighter cap.':'');paintSwatch();openPanel('setup');
+ }
+});
+function hint(t){$('#hint').textContent=t}
+function paintSwatch(){$('#swatch').style.background=S.cap?S.cap.rgb:'transparent'}
+
+/* ---------- panels ---------- */
+function openPanel(p){$$('.sheet').forEach(s=>s.classList.toggle('open',s.id==='p-'+p))}
+function closePanels(){$$('.sheet').forEach(s=>s.classList.remove('open'))}
+$$('header [data-p]').forEach(b=>b.onclick=()=>{const el=$('#p-'+b.dataset.p);const was=el.classList.contains('open');closePanels();if(!was)openPanel(b.dataset.p)});
+$$('[data-close]').forEach(b=>b.onclick=closePanels);
+$('#bigbtn').onclick=()=>{const on=stage.classList.toggle('bigview');$('#bigbtn').classList.toggle('on',on);$('#bigbtn').setAttribute('aria-pressed',on)};
+
+function updateCheck(){
+ const vt=stream&&stream.getVideoTracks()[0],set=vt&&vt.getSettings?vt.getSettings():{};
+ const fc=fps>=55?'ok':fps>=28?'warn':'bad';
+ const rows=[
+  ['Camera',stream?`<span class="ok">on</span> ${set.width||vid.videoWidth}×${set.height||vid.videoHeight}`:'<span class="warn">off</span>'],
+  ['Frame rate',stream?`<span class="${fc}">${fps} fps</span> (${fps?(1000/fps).toFixed(0):'–'} ms per frame)`:'–'],
+  ['Frame timestamps',stream?(hasRVFC?(hasCapT?'<span class="ok">exact capture time</span>':'<span class="warn">frame callback</span>'):'<span class="warn">basic</span>'):'–'],
+  ['Microphone',stream&&stream.getAudioTracks().length?'<span class="ok">on</span>':'–'],
+  ['Screen stays on',wake?'<span class="ok">yes</span>':'<span class="warn">no — set Auto-Lock to Never</span>'],
+  ['Speaker delay',S.spk+' ms']
+ ];
+ $('#checkkv').innerHTML=rows.map(([a,b])=>`<span>${a}</span><b>${b}</b>`).join('');
+ $('#lvl').style.width=Math.min(100,level*100)+'%';
+ $('#lvl').style.background=level>S.thr?'#ffd60a':'#2ee66b';
+ if(stream&&!$('#verdict').dataset.fixed){
+  $('#verdict').innerHTML=fps>=55?'<span class="ok">Great.</span> 60 fps gives about ±0.01 s.':fps>=28?'<span class="warn">Usable.</span> About 30 fps gives about ±0.02 s after the in-between estimate. Fine for comparing starts.':'<span class="bad">Low frame rate.</span> Close other apps, give the phone more light, or let it cool down.';
+ }
+}
+
+/* ---------- controls ---------- */
+function renderControls(){
+ $$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+ document.body.classList.toggle('manual',S.mode==='manual');
+ $('#clearbtn').style.display=S.hist?'':'none';
+ const p=$('#primary');
+ if(st==='idle')p.textContent='Start session';
+ else if(st==='ready'&&S.mode==='tap')p.textContent='Start';
+ else if(st==='ready'&&S.mode==='manual')p.textContent='GO';
+ else p.textContent='Stop';
+}
+$$('#modes button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;save();if(st!=='idle')ready();else renderControls()});
+$('#primary').addEventListener('pointerdown',e=>{
+ if(st==='ready'&&S.mode==='manual'){
+  const n=performance.now(),ts=e.timeStamp;
+  go(ts>0&&ts<=n&&n-ts<500?ts:n);goTap=performance.now();e.preventDefault();
+ }
+});
+let goTap=0;
+$('#primary').onclick=async()=>{
+ if(performance.now()-goTap<800)return;
+ if(!stream){openPanel('check');if(!await initMedia())return;closePanels()}
+ if(ctx)ctx.resume().catch(()=>{});
+ if(st==='idle')ready();
+ else if(st==='ready'&&S.mode==='tap')startSeq();
+ else stopSession();
+};
+$('#runcheck').onclick=async()=>{await initMedia()};
+$('#testbeep').onclick=async()=>{if(!ctx&&!await initMedia())return;ctx.resume();beep(0.05)};
+$('#calib').onclick=()=>{$('#verdict').dataset.fixed='1';calibrate()};
+$('#drawline').onclick=async()=>{if(!stream&&!await initMedia())return;closePanels();picking='line';pts=[];hint('Tap one end of the 15m line across the lane')};
+$('#flip').onclick=()=>{S.side*=-1;save();buildSamples()};
+$('#det').value=S.det;$('#det').onchange=e=>{S.det=e.target.value;save();if(L){L.readyL=L.readyP=false}};
+$('#pickcap').onclick=async()=>{if(!stream&&!await initMedia())return;closePanels();picking='cap';hint('Tap the swimmer’s cap')};
+
+/* ---------- log + clips ---------- */
+function renderLog(){
+ const day=new Date().toDateString(),today=LOG.filter(r=>r.day===day);
+ const best=today.length?Math.min(...today.map(r=>r.sec)):null;
+ $('#loglist').innerHTML=today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}"><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at} · ${r.det==='cap'?'cap':'body'}</span>${CLIPS.has(r.id)?`<button data-clip="${r.id}">Clip</button>`:''}</li>`).join(''):'<li class="m">No swims yet today.</li>';
+ $$('[data-clip]').forEach(b=>b.onclick=()=>openClip(+b.dataset.clip));
+}
+function clearToday(){const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();saveLog();renderLog();if(st==='result'||st==='idle')setMsg('History cleared. Next swimmer up.')}
+let clrArm=0;
+$('#clearbtn').onclick=()=>{const b=$('#clearbtn');if(Date.now()-clrArm<3000){clrArm=0;b.textContent='Clear history';clearToday()}else{clrArm=Date.now();b.textContent='Tap again to clear';setTimeout(()=>{if(clrArm&&Date.now()-clrArm>=3000){clrArm=0;b.textContent='Clear history'}},3100)}};
+$('#clearlog').onclick=()=>{const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();saveLog();renderLog()};
+$('#copylog').onclick=async()=>{const day=new Date().toDateString();const txt=LOG.filter(r=>r.day===day).slice().reverse().map((r,i)=>`${i+1}\t${r.at}\t${r.sec.toFixed(2)}`).join('\n');try{await navigator.clipboard.writeText(txt);$('#copylog').textContent='Copied'}catch(e){$('#copylog').textContent='Copy failed'}setTimeout(()=>$('#copylog').textContent='Copy',1500)};
+let CL=null,ci=0;
+function openClip(id){CL=CLIPS.get(id);if(!CL)return;ci=CL.trig;$('#cliprange').max=CL.frames.length-1;$('#clip').classList.add('open');showClip()}
+function showClip(){
+ const f=CL.frames[ci];$('#clipimg').src=f.u;$('#cliprange').value=ci;
+ const dt=f.t-CL.frames[CL.trig].t;
+ $('#cliplab').innerHTML=ci===CL.trig?'<b style="color:#2ee66b">This frame stopped the clock</b>':`${dt>0?'+':''}${(dt/1000).toFixed(3)} s from the stopping frame`;
+ requestAnimationFrame(()=>{
+  const img=$('#clipimg'),c=$('#clipov'),w=$('#clipwrap'),dpr=devicePixelRatio||1;
+  c.width=w.clientWidth*dpr;c.height=w.clientHeight*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w.clientWidth,w.clientHeight);
+  const ir=img.getBoundingClientRect(),wr=w.getBoundingClientRect(),ox=ir.left-wr.left,oy=ir.top-wr.top;
+  g.strokeStyle=ci===CL.trig?'#2ee66b':'#ffd60a';g.lineWidth=3;g.beginPath();
+  g.moveTo(ox+CL.line[0]*ir.width,oy+CL.line[1]*ir.height);g.lineTo(ox+CL.line[2]*ir.width,oy+CL.line[3]*ir.height);g.stroke();
+ });
+}
+$('#cliprange').oninput=e=>{ci=+e.target.value;showClip()};
+$('#clipprev').onclick=()=>{if(ci>0){ci--;showClip()}};
+$('#clipnext').onclick=()=>{if(ci<CL.frames.length-1){ci++;showClip()}};
+$('#clipclose').onclick=()=>$('#clip').classList.remove('open');
+
+/* ---------- boot ---------- */
+renderSettings();renderLog();renderControls();paintSwatch();setState('idle');
+if(!window.isSecureContext)setMsg('Needs https: open from a web link in Safari');
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
