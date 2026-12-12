@@ -54,7 +54,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.9</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.12</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -75,6 +75,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 <style>
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:80%;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:none;z-index:5;-webkit-user-select:text;user-select:text}
 .sheet.open{display:block}
+.sheet::before{content:'';display:block;width:44px;height:5px;border-radius:3px;background:#555;margin:-6px auto 8px}
 .sheet .x{font-size:20px;min-width:44px;padding:0}
 .sheet h2{font-size:20px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .sheet h3{font-size:17px;margin:18px 0 4px}
@@ -96,6 +97,9 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 #loglist .t{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;width:4.2em}
 #loglist .best .t{color:var(--acc)}
 #loglist .m{color:var(--dim);font-size:14px;margin-right:auto}
+#loglist .sel{display:flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;margin:0 -4px}
+#loglist .sel input{width:20px;height:20px;accent-color:var(--acc)}
+#loglist li.picked{background:#1d1d12}
 #swatch{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:inline-block}
 #clip{position:fixed;inset:0;background:#000;z-index:9;display:none;flex-direction:column;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
 #clip.open{display:flex}
@@ -630,6 +634,15 @@ function openPanel(p){$$('.sheet').forEach(s=>s.classList.toggle('open',s.id==='
 function closePanels(){$$('.sheet').forEach(s=>s.classList.remove('open'))}
 $$('header [data-p]').forEach(b=>b.onclick=()=>{const el=$('#p-'+b.dataset.p),was=el.classList.contains('open');closePanels();if(!was)openPanel(b.dataset.p)});
 $$('[data-close]').forEach(b=>b.onclick=closePanels);
+/* swipe a panel down to close it (only from the top of its scroll) */
+$$('.sheet').forEach(sh=>{
+ let y0=0,t0=0,dy=0,on=false;
+ const snap=(tf,cb)=>{sh.style.transition='transform .18s';sh.style.transform=tf;setTimeout(()=>{sh.style.transition='';if(cb)cb()},190)};
+ sh.addEventListener('touchstart',e=>{if(e.touches.length!==1||sh.scrollTop>0||e.target.closest('#tappad,input,select,textarea'))return;y0=e.touches[0].clientY;t0=performance.now();dy=0;on=true},{passive:true});
+ sh.addEventListener('touchmove',e=>{if(!on)return;dy=e.touches[0].clientY-y0;if(dy<=0||sh.scrollTop>0){if(dy<0){on=false;sh.style.transform=''}return}sh.style.transform=`translateY(${dy}px)`;e.preventDefault()},{passive:false});
+ sh.addEventListener('touchend',()=>{if(!on)return;on=false;const v=dy/Math.max(1,performance.now()-t0);
+  if(dy>140||(dy>50&&v>0.8))snap('translateY(100%)',()=>{closePanels();sh.style.transform=''});else snap('')});
+});
 $('#bigbtn').onclick=()=>{const on=stage.classList.toggle('bigview');$('#bigbtn').classList.toggle('on',on);$('#bigbtn').setAttribute('aria-pressed',on)};
 function updateCheck(){
  const vt=stream&&stream.getVideoTracks()[0],set=vt&&vt.getSettings?vt.getSettings():{},fc2=fps>=55?'ok':fps>=28?'warn':'bad';
@@ -677,13 +690,16 @@ $('#pickcap').onclick=async()=>{if(!stream&&!await initMedia())return;closePanel
 /* ---------- history + finish frames ---------- */
 function renderLog(){
  const day=new Date().toDateString(),today=LOG.filter(r=>r.day===day),best=today.length?Math.min(...today.map(r=>r.sec)):null;
- $('#loglist').innerHTML=!S.hist?'<li class="m">History is off (Settings › Keep history).</li>':today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}"><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at}${r.adj?' · adjusted':''}</span>${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Frame</button>`:''}</li>`).join(''):'<li class="m">No times yet today.</li>';
+ $('#loglist').innerHTML=!S.hist?'<li class="m">History is off (Settings › Keep history).</li>':today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}${SEL.has(r.id)?' picked':''}"><label class="sel"><input type="checkbox" data-sel="${r.id}" aria-label="Select ${r.sec.toFixed(2)}" ${SEL.has(r.id)?'checked':''}></label><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at}${r.adj?' · adjusted':''}</span>${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Frame</button>`:''}</li>`).join(''):'<li class="m">No times yet today.</li>';
  $$('[data-clip]').forEach(b=>b.onclick=()=>openClip(+b.dataset.clip));
+ $$('[data-sel]').forEach(c=>c.onchange=()=>{const id=+c.dataset.sel;if(c.checked)SEL.add(id);else SEL.delete(id);c.closest('li').classList.toggle('picked',c.checked);clrArm=0;$('#clearlog').textContent='Clear'});
 }
-function clearToday(){const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();LAST=null;saveLog();renderLog();renderControls();if(st==='result'||st==='ready'||st==='idle')setMsg('Times cleared. Next athlete up.')}
+const SEL=new Set();
+function clearSelected(){LOG=LOG.filter(r=>!SEL.has(r.id));SEL.forEach(id=>{CLIPS.delete(id);if(LAST===id)LAST=null});SEL.clear();saveLog();renderLog();renderControls()}
+function clearToday(){SEL.clear();const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();LAST=null;saveLog();renderLog();renderControls();if(st==='result'||st==='ready'||st==='idle')setMsg('Times cleared. Next athlete up.')}
 $('#timesbtn').onclick=()=>{const el=$('#p-log'),was=el.classList.contains('open');closePanels();if(!was)openPanel('log')};
 let clrArm=0;
-$('#clearlog').onclick=()=>{const b=$('#clearlog');if(Date.now()-clrArm<3000){clrArm=0;b.textContent='Clear';clearToday()}else{clrArm=Date.now();b.textContent='Tap Again to Clear';setTimeout(()=>{if(clrArm&&Date.now()-clrArm>=3000){clrArm=0;b.textContent='Clear'}},3100)}};
+$('#clearlog').onclick=()=>{const b=$('#clearlog');[...SEL].forEach(id=>{if(!LOG.some(r=>r.id===id))SEL.delete(id)});if(Date.now()-clrArm<3000){clrArm=0;b.textContent='Clear';if(SEL.size)clearSelected();else clearToday()}else{clrArm=Date.now();b.textContent=SEL.size?'Tap Again to Clear Selected':'Tap Again to Clear All';setTimeout(()=>{if(clrArm&&Date.now()-clrArm>=3000){clrArm=0;b.textContent='Clear'}},3100)}};
 
 $('#copylog').onclick=async()=>{const day=new Date().toDateString();const txt=LOG.filter(r=>r.day===day).slice().reverse().map((r,i)=>`${i+1}\t${r.at}\t${r.sec.toFixed(2)}`).join('\n');try{await navigator.clipboard.writeText(txt);$('#copylog').textContent='Copied'}catch(e){$('#copylog').textContent='Copy failed'}setTimeout(()=>$('#copylog').textContent='Copy',1500)};
 let CL=null,CLID=null,ci=0;
@@ -720,7 +736,7 @@ function refreshFin(){
 $('#finbox').onclick=()=>{if(LASTSEC)openClip(LASTSEC.id)};
 
 /* ---------- boot ---------- */
-renderSettings();renderLog();paintSwatch();setState('idle','Tap Start Camera');loadBlobs();
+buildSamples();renderSettings();renderLog();paintSwatch();setState('idle','Tap Start Camera');loadBlobs();
 if(!window.isSecureContext)setMsg('Needs https: open from your web link in Safari');
 requestAnimationFrame(tick);
 }
