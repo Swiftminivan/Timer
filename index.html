@@ -36,6 +36,10 @@ body[data-st=mark] #time{color:var(--blue)}
 #stage.bigview #vid{opacity:.12}
 #stage.bigview #big{top:50%;transform:translateY(-55%);background:none}
 #stage.bigview #time{font-size:clamp(96px,34vw,420px)}
+#finbox{display:none;pointer-events:auto;margin:6px auto 0;width:min(72vw,440px);cursor:pointer}
+body[data-st=result] #finbox.show{display:block}
+#fin{display:block;margin:0 auto;width:auto;max-width:100%;max-height:32vh;border:3px solid var(--go);border-radius:8px;background:#111}
+#fincap{font-size:15px;color:#ddd;padding-top:4px}
 #hint{position:absolute;left:10px;right:10px;bottom:10px;text-align:center;font-size:15px;color:var(--acc);pointer-events:none;text-shadow:0 1px 3px #000}
 footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -56,13 +60,14 @@ body.manual[data-st=ready] #primary{flex:1;min-height:96px;font-size:40px;font-w
 <div id="stage">
   <video id="vid" playsinline muted autoplay></video>
   <canvas id="ov"></canvas>
-  <div id="big"><div id="time">0.00</div><div id="msg">Tap Check to start the camera</div></div>
+  <div id="big"><div id="time">0.00</div><div id="msg">Tap Check to start the camera</div><div id="finbox"><canvas id="fin"></canvas><div id="fincap">Checking the finish…</div></div></div>
   <div id="hint"></div>
 </div>
 <footer>
   <div class="seg" id="modes">
     <button data-m="auto">Auto</button><button data-m="sound">Sound</button><button data-m="tap">Tap</button><button data-m="manual">Manual</button>
   </div>
+  <button id="clipbtn" style="display:none">Clip</button>
   <button id="clearbtn">Clear history</button>
   <button id="primary" class="pri">Start session</button>
 </footer>
@@ -134,6 +139,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <div id="cliplab"></div>
   <input type="range" id="cliprange" min="0" max="0" value="0" aria-label="Frame">
   <div class="row" style="justify-content:center"><button id="clipprev">◀ Prev</button><button id="clipnext">Next ▶</button></div>
+  <div class="row" style="justify-content:center"><button class="pri" id="clipuse">Use this frame as the finish</button></div>
 </div>
 
 <script>
@@ -142,7 +148,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- settings ---------- */
-const DEF={mode:'auto',det:'body',interval:25,hold:10,minT:2.5,maxT:30,persist:3,sens:60,minRun:8,spk:0,cam:0,dist:15,thr:0.3,announce:true,hist:true,delayMode:'random',delayFixed:1.5,delayMin:1.2,delayMax:2.5,splash:true,fwd:true,side:1,line:null,cap:null};
+const DEF={mode:'auto',det:'body',interval:25,hold:10,minT:2.5,maxT:30,persist:3,sens:60,minRun:8,spk:0,cam:0,dist:15,thr:0.3,announce:true,hist:true,shadow:true,delayMode:'random',delayFixed:1.5,delayMin:1.2,delayMax:2.5,splash:true,fwd:true,side:1,line:null,cap:null};
 const S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('dive15.v1')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('dive15.v1',JSON.stringify(S))}catch(e){}};
@@ -166,6 +172,7 @@ const FIELDS=[
  ['dist','Sound mode: distance from start to phone (m)','Corrects for the speed of sound',0,50,1],
  ['spk','Speaker delay (ms)','Set by Calibrate speaker; Bluetooth is often 150–300',-100,1000,1],
  ['cam','Camera delay (ms)','Subtracted from every finish',-200,500,1],
+ ['shadow','Ignore shadows','A darker patch with the same color underneath isn’t counted','chk'],
  ['splash','Ignore white splash and glare','Avoid white caps in Body mode','chk'],
  ['fwd','Require approach from the dashed side','Rejects things that don’t come down the lane','chk'],
  ['announce','Speak the time out loud','','chk'],
@@ -185,17 +192,39 @@ function renderSettings(){
 /* ---------- media ---------- */
 const vid=$('#vid'), ov=$('#ov'), oc=ov.getContext('2d'), stage=$('#stage');
 const pc=document.createElement('canvas'), px=pc.getContext('2d',{willReadFrequently:true});
-let W=320,H=180,stream=null,ctx=null,hasRVFC=false,hasCapT=false,wake=null;
-const RING=14; let ring=[],ringT=new Array(RING).fill(0),ri=0;
+let W=320,H=180,stream=null,ctx=null,sp=null,restarting=false,zeroSec=0,hasRVFC=false,hasCapT=false,wake=null;
+const RING=96,AFTER=30; let ring=[],ringT=new Array(RING).fill(0),ri=0,fc=0,pendingClip=null,LASTSEC=null;
 
 async function lock(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}}
 document.addEventListener('visibilitychange',()=>{if(stream)lock()});
 
+const getCam=()=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+async function restartCam(){
+ if(restarting)return;restarting=true;
+ try{
+  try{stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  const ns=await getCam();stream=ns;vid.srcObject=ns;await vid.play().catch(()=>{});
+  if(ctx&&sp){try{ctx.createMediaStreamSource(ns).connect(sp)}catch(e){}ctx.resume().catch(()=>{})}
+  if(L){L.readyL=L.readyP=false}
+  hint('');
+ }catch(e){hint('Camera stopped. Tap Check, then Start camera and mic.')}
+ restarting=false;zeroSec=0;
+}
+function camWatch(){
+ if(!stream||document.visibilityState!=='visible')return;
+ const vt=stream.getVideoTracks()[0];
+ if(!vt||vt.readyState==='ended'){restartCam();return}
+ if(vid.paused)vid.play().catch(()=>{});
+ zeroSec=fps===0?zeroSec+1:0;
+ if(zeroSec>=3){hint('Restarting camera…');restartCam()}
+}
+setInterval(camWatch,1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream){if(ctx)ctx.resume().catch(()=>{});setTimeout(camWatch,300)}});
 async function initMedia(){
  if(stream)return true;
  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
  try{
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  stream=await getCam();
  }catch(e){
   stream=null;
   $('#verdict').innerHTML=`<span class="bad">Camera or mic blocked (${e.name||'error'}).</span> Open this page directly in Safari over https, not inside another app, and allow camera and microphone. Check Settings › Safari › Camera / Microphone.`;
@@ -208,7 +237,7 @@ async function initMedia(){
  ring=Array.from({length:RING},()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c});
  ctx=new (window.AudioContext||window.webkitAudioContext)();
  await ctx.resume().catch(()=>{});
- const src=ctx.createMediaStreamSource(stream), sp=ctx.createScriptProcessor(512,1,1), g=ctx.createGain();
+ const src=ctx.createMediaStreamSource(stream), g=ctx.createGain();sp=ctx.createScriptProcessor(512,1,1);
  g.gain.value=0;src.connect(sp);sp.connect(g);g.connect(ctx.destination);sp.onaudioprocess=onAudio;
  lock();buildSamples();startLoop();
  setMsg('Camera on. Draw the finish line, then Start session.');
@@ -288,7 +317,8 @@ function zone(d,idx,bg,init){
    let fg;
    if(S.det==='cap')fg=capMatch(r,g,b);
    else{const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-    fg=Math.abs(r-bg[o])+Math.abs(g-bg[o+1])+Math.abs(b-bg[o+2])>S.sens&&!(S.splash&&mn>165&&mx-mn<50);}
+    fg=Math.abs(r-bg[o])+Math.abs(g-bg[o+1])+Math.abs(b-bg[o+2])>S.sens&&!(S.splash&&mn>165&&mx-mn<50);
+    if(fg&&S.shadow){const sb=bg[o]+bg[o+1]+bg[o+2]+3,sq=r+g+b+3,ra=sq/sb;if(ra>0.3&&ra<0.97&&Math.abs(r/sq-bg[o]/sb)<0.05&&Math.abs(g/sq-bg[o+1]/sb)<0.05)fg=false}}
    if(fg)f=true;
    else{bg[o]+=(r-bg[o])*0.08;bg[o+1]+=(g-bg[o+1])*0.08;bg[o+2]+=(b-bg[o+2])*0.08}
   }
@@ -302,7 +332,7 @@ let occL=0,occP=0,fpsN=0,fps=0,lastFrameT=0;
 const det={cnt:0,first:0,prev:0,firstRi:0,lastPre:-1e9};
 function frame(now,meta){
  const t=(meta&&meta.captureTime)?(hasCapT=true,meta.captureTime):now;
- fpsN++;
+ fpsN++;fc++;
  px.drawImage(vid,0,0,W,H);
  ring[ri].getContext('2d').drawImage(pc,0,0);ringT[ri]=t;const thisRi=ri;ri=(ri+1)%RING;
  if(L){
@@ -312,6 +342,7 @@ function frame(now,meta){
   if(st==='run')detect(t,thisRi);
  }
  lastFrameT=t;
+ if(pendingClip&&fc>=pendingClip.after){const p0=pendingClip;pendingClip=null;buildClip(p0)}
 }
 function startLoop(){
  if(vid.requestVideoFrameCallback){hasRVFC=true;const f=(n,m)=>{frame(n,m);vid.requestVideoFrameCallback(f)};vid.requestVideoFrameCallback(f)}
@@ -339,7 +370,7 @@ function setMsg(m){$('#msg').textContent=m}
 function setState(s,m){st=s;document.body.dataset.st=s;if(m!==undefined)setMsg(m);renderControls()}
 function stopSession(){clearTimeout(seqTimer);onsetCb=null;try{speechSynthesis.cancel()}catch(e){}setState('idle','Stopped');}
 function ready(){
- clearTimeout(seqTimer);onsetCb=null;
+ clearTimeout(seqTimer);onsetCb=null;$('#finbox').classList.remove('show');
  if(!S.line){setState('idle','Draw the finish line first (Line)');return}
  if(S.det==='cap'&&!S.cap){setState('idle','Pick the cap color first (Line)');return}
  if(S.mode==='auto'){nextAuto=performance.now()+S.interval*1000;setState('ready','Get on the block')}
@@ -358,20 +389,39 @@ function startSeq(){
 function go(t){startPerf=t;det.cnt=0;det.lastPre=-1e9;det.prevFrame=0;setState('run','')}
 function finish(tf){
  const sec=Math.max(0,(tf-startPerf)/1000);
- const frames=[];let trig=0;
- for(let k=0;k<RING;k++){const i=(ri+k)%RING;if(!ringT[i])continue;if(i===det.firstRi)trig=frames.length;frames.push({u:ring[i].toDataURL('image/jpeg',0.75),t:ringT[i]})}
  const id=Date.now(),day=new Date().toDateString();
- CLIPS.set(id,{frames,trig,line:S.line.slice(),side:S.side});
+ pendingClip={id,firstT:det.first,start:startPerf,cam:S.cam,line:S.line.slice(),after:fc+AFTER};
+ $('#finbox').classList.add('show');$('#fincap').textContent='Checking the finish…';const fx=$('#fin').getContext('2d');$('#fin').width=W;$('#fin').height=H;fx.fillStyle='#111';fx.fillRect(0,0,W,H);
+ LASTSEC={id,sec};
  $('#time').textContent=sec.toFixed(2);
- if(!S.hist){CLIPS.clear();CLIPS.set(id,{frames,trig,line:S.line.slice(),side:S.side});LAST=id;setState('result','');if(S.announce)say(sec.toFixed(2));seqTimer=setTimeout(ready,S.hold*1000);return}
+ if(!S.hist){setState('result','');if(S.announce)say(sec.toFixed(2));seqTimer=setTimeout(ready,S.hold*1000);return}
  const todays=LOG.filter(r=>r.day===day).map(r=>r.sec);
  const best=!todays.length||sec<Math.min(...todays);
  LOG.unshift({id,day,sec:+sec.toFixed(3),at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),det:S.det});
  saveLog();renderLog();
- $('#time').textContent=sec.toFixed(2);
  setState('result',best?'Best today!':'Best today '+Math.min(...todays).toFixed(2));
  if(S.announce)say(sec.toFixed(2));
  seqTimer=setTimeout(ready,S.hold*1000);
+}
+/* copy the ring now (it keeps moving), then encode to JPEG a few frames at a time */
+function drawFin(src,line){
+ const c=$('#fin'),g=c.getContext('2d');c.width=W;c.height=H;g.drawImage(src,0,0,W,H);
+ g.strokeStyle='#2ee66b';g.lineWidth=2.5;g.beginPath();g.moveTo(line[0]*W,line[1]*H);g.lineTo(line[2]*W,line[3]*H);g.stroke();
+ $('#fincap').textContent='The frame that stopped the clock. Tap to check or adjust.';
+}
+function buildClip(pc0){
+ const list=[];
+ for(let k=0;k<RING;k++){const i=(ri+k)%RING;if(!ringT[i])continue;const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(ring[i],0,0);list.push({c,t:ringT[i]})}
+ let trig=list.findIndex(f=>f.t===pc0.firstT);if(trig<0)trig=0;
+ if(list[trig]&&LASTSEC&&LASTSEC.id===pc0.id)drawFin(list[trig].c,pc0.line);
+ const clip={frames:[],trig,line:pc0.line,start:pc0.start,cam:pc0.cam,ready:false};
+ if(!S.hist)CLIPS.clear();
+ CLIPS.set(pc0.id,clip);
+ if(CLIPS.size>15)CLIPS.delete(CLIPS.keys().next().value);
+ let j=0;
+ const step=()=>{for(let n=0;n<8&&j<list.length;n++,j++)clip.frames.push({u:list[j].c.toDataURL('image/jpeg',0.72),t:list[j].t});
+  if(j<list.length)setTimeout(step,0);else{clip.ready=true;LAST=pc0.id;renderLog();renderControls()}};
+ step();
 }
 
 /* ---------- display tick ---------- */
@@ -421,7 +471,7 @@ ov.addEventListener('pointerdown',e=>{
  const nx=Math.min(1,Math.max(0,(e.clientX-b.left-r.x)/r.w)),ny=Math.min(1,Math.max(0,(e.clientY-b.top-r.y)/r.h));
  if(picking==='line'){
   pts.push([nx,ny]);
-  if(pts.length===2){S.line=[pts[0][0],pts[0][1],pts[1][0],pts[1][1]];save();buildSamples();picking=null;pts=[];hint('');openPanel('setup')}
+  if(pts.length===2){S.line=[pts[0][0],pts[0][1],pts[1][0],pts[1][1]];save();buildSamples();picking=null;pts=[];hint('Line set. Wave a hand across it: it turns green.');setTimeout(()=>{if(!picking)hint('')},4000)}
   else hint('Now tap the other end of the line');
  }else if(picking==='cap'){
   const x=Math.round(nx*W),y=Math.round(ny*H),d=px.getImageData(Math.max(0,x-2),Math.max(0,y-2),5,5).data;
@@ -464,6 +514,7 @@ function renderControls(){
  $$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
  document.body.classList.toggle('manual',S.mode==='manual');
  $('#clearbtn').style.display=S.hist?'':'none';
+ $('#clipbtn').style.display=LAST&&CLIPS.has(LAST)?'':'none';
  const p=$('#primary');
  if(st==='idle')p.textContent='Start session';
  else if(st==='ready'&&S.mode==='tap')p.textContent='Start';
@@ -477,7 +528,7 @@ $('#primary').addEventListener('pointerdown',e=>{
   go(ts>0&&ts<=n&&n-ts<500?ts:n);goTap=performance.now();e.preventDefault();
  }
 });
-let goTap=0;
+let goTap=-1e9;
 $('#primary').onclick=async()=>{
  if(performance.now()-goTap<800)return;
  if(!stream){openPanel('check');if(!await initMedia())return;closePanels()}
@@ -498,7 +549,7 @@ $('#pickcap').onclick=async()=>{if(!stream&&!await initMedia())return;closePanel
 function renderLog(){
  const day=new Date().toDateString(),today=LOG.filter(r=>r.day===day);
  const best=today.length?Math.min(...today.map(r=>r.sec)):null;
- $('#loglist').innerHTML=today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}"><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at} · ${r.det==='cap'?'cap':'body'}</span>${CLIPS.has(r.id)?`<button data-clip="${r.id}">Clip</button>`:''}</li>`).join(''):'<li class="m">No swims yet today.</li>';
+ $('#loglist').innerHTML=today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}"><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at} · ${r.det==='cap'?'cap':'body'}${r.adj?' · adjusted':''}</span>${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Clip</button>`:''}</li>`).join(''):'<li class="m">No swims yet today.</li>';
  $$('[data-clip]').forEach(b=>b.onclick=()=>openClip(+b.dataset.clip));
 }
 function clearToday(){const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();saveLog();renderLog();if(st==='result'||st==='idle')setMsg('History cleared. Next swimmer up.')}
@@ -507,11 +558,12 @@ $('#clearbtn').onclick=()=>{const b=$('#clearbtn');if(Date.now()-clrArm<3000){cl
 $('#clearlog').onclick=()=>{const day=new Date().toDateString();LOG=LOG.filter(r=>r.day!==day);CLIPS.clear();saveLog();renderLog()};
 $('#copylog').onclick=async()=>{const day=new Date().toDateString();const txt=LOG.filter(r=>r.day===day).slice().reverse().map((r,i)=>`${i+1}\t${r.at}\t${r.sec.toFixed(2)}`).join('\n');try{await navigator.clipboard.writeText(txt);$('#copylog').textContent='Copied'}catch(e){$('#copylog').textContent='Copy failed'}setTimeout(()=>$('#copylog').textContent='Copy',1500)};
 let CL=null,ci=0;
-function openClip(id){CL=CLIPS.get(id);if(!CL)return;ci=CL.trig;$('#cliprange').max=CL.frames.length-1;$('#clip').classList.add('open');showClip()}
+let CLID=null;
+function openClip(id){CL=CLIPS.get(id);CLID=id;if(!CL||!CL.ready)return;if(st==='result')clearTimeout(seqTimer);ci=CL.trig;$('#cliprange').max=CL.frames.length-1;$('#clip').classList.add('open');showClip()}
 function showClip(){
  const f=CL.frames[ci];$('#clipimg').src=f.u;$('#cliprange').value=ci;
  const dt=f.t-CL.frames[CL.trig].t;
- $('#cliplab').innerHTML=ci===CL.trig?'<b style="color:#2ee66b">This frame stopped the clock</b>':`${dt>0?'+':''}${(dt/1000).toFixed(3)} s from the stopping frame`;
+ $('#cliplab').innerHTML=(ci===CL.trig?'<b style="color:#2ee66b">This frame stopped the clock</b>':`${dt>0?'+':''}${(dt/1000).toFixed(3)} s from the stopping frame`)+`<br><small>Frame ${ci+1} of ${CL.frames.length}</small>`;
  requestAnimationFrame(()=>{
   const img=$('#clipimg'),c=$('#clipov'),w=$('#clipwrap'),dpr=devicePixelRatio||1;
   c.width=w.clientWidth*dpr;c.height=w.clientHeight*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w.clientWidth,w.clientHeight);
@@ -523,7 +575,23 @@ function showClip(){
 $('#cliprange').oninput=e=>{ci=+e.target.value;showClip()};
 $('#clipprev').onclick=()=>{if(ci>0){ci--;showClip()}};
 $('#clipnext').onclick=()=>{if(ci<CL.frames.length-1){ci++;showClip()}};
-$('#clipclose').onclick=()=>$('#clip').classList.remove('open');
+$('#clipbtn').onclick=()=>openClip(LAST);
+$('#finbox').onclick=()=>{if(LASTSEC)openClip(LASTSEC.id)};
+$('#clipuse').onclick=()=>{
+ const f=CL.frames[ci],pv=CL.frames[ci-1],half=pv?(f.t-pv.t)/2:0;
+ const sec=Math.max(0,(f.t-half-CL.cam-CL.start)/1000);
+ CL.trig=ci;
+ const r=LOG.find(x=>x.id===CLID);if(r){r.sec=+sec.toFixed(3);r.adj=true;saveLog();renderLog()}
+ if(LASTSEC&&LASTSEC.id===CLID){LASTSEC.sec=sec;if(st==='result')$('#time').textContent=sec.toFixed(2)}
+ $('#cliplab').innerHTML=`<b style="color:#2ee66b">Finish moved here: ${sec.toFixed(2)}</b>`;
+};
+$('#clipclose').onclick=()=>{
+ $('#clip').classList.remove('open');
+ if(CL&&LASTSEC&&LASTSEC.id===CLID&&st==='result'){
+  const im=new Image();im.onload=()=>drawFin(im,CL.line);im.src=CL.frames[CL.trig].u;
+  clearTimeout(seqTimer);seqTimer=setTimeout(ready,S.hold*1000);
+ }
+};
 
 /* ---------- boot ---------- */
 renderSettings();renderLog();renderControls();paintSwatch();setState('idle');
