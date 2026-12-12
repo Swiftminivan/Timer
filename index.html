@@ -56,7 +56,6 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 <header>
   <h1>Line Timer</h1>
   <button data-p="cam">Camera</button>
-  <button data-p="setup">Line</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
 </header>
@@ -111,14 +110,23 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 <section class="sheet" id="p-cam">
   <h2>Camera and sound <button data-close aria-label="Close" class="x">✕</button></h2>
   <p>Open this page in Safari, turn off silent mode, and allow the camera when asked. The microphone is only used when you record your own sounds.</p>
-  <div class="row"><button class="pri" id="runcheck">Start Camera</button><button id="testbeep">Play Start Tone</button></div>
+  <div class="row"><button class="pri" id="runcheck">Start Camera</button></div>
   <div class="kv" id="checkkv"></div>
   <p id="verdict"></p>
   <p>Using a Bluetooth speaker in Auto mode? It plays the tone a little late, often 0.15–0.3 s. Enter that under Settings › Speaker delay so it isn’t added to every time.</p>
 </section>
 
-<section class="sheet" id="p-setup">
-  <h2>Finish line <button data-close aria-label="Close" class="x">✕</button></h2>
+
+
+<section class="sheet" id="p-log">
+  <h2><span class="row" style="margin:0"><button id="copylog">Copy</button><button id="clearlog">Clear</button></span><button data-close aria-label="Close" class="x">✕</button></h2>
+  <ul id="loglist"></ul>
+</section>
+
+<section class="sheet" id="p-set">
+  <h2>Settings <button data-close aria-label="Close" class="x">✕</button></h2>
+  <h3 style="margin-top:4px">Finish line</h3>
+<div id="lineset">
   <p>Put the phone square to the finish, right on the line. Tap the video (or <b>Draw Line</b>), then tap two points. Keep tapping pairs to redraw it as often as you like, until you press Start.</p>
   <div class="row"><button class="pri" id="drawline">Draw Line</button></div>
   <h3>Which side does the athlete come from?</h3>
@@ -128,24 +136,25 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <label class="f">Detect<select id="det"><option value="body">Anything (first thing across)</option><option value="cap">One color (cap, jersey)</option></select></label>
   <div class="row"><button id="pickcap">Pick the Color</button><span id="swatch"></span></div>
   <div class="kv"><span>Line covered now</span><b id="occl">–</b><span>Approach side covered now</span><b id="occp">–</b></div>
-</section>
-
-<section class="sheet" id="p-log">
-  <h2><span class="row" style="margin:0"><button id="copylog">Copy</button><button id="clearlog">Clear</button></span><button data-close aria-label="Close" class="x">✕</button></h2>
-  <ul id="loglist"></ul>
-</section>
-
-<section class="sheet" id="p-set">
-  <h2>Settings <button data-close aria-label="Close" class="x">✕</button></h2>
-  <div id="setform"></div>
+</div>
   <h3>Sounds (Auto mode)</h3>
   <label class="f">"Take your mark"<select id="markSrc"><option value="system">Built-in voice</option><option value="custom">My recording</option><option value="none">None</option></select></label>
+  <div class="row"><button data-play="mark">Play</button></div>
   <div class="snd"><b>My "take your mark"</b> <small id="st-mark">none saved</small>
-    <div class="row"><button data-rec="mark">Record</button><button data-up="mark">Upload File</button><button data-play="mark">Play</button></div></div>
+    <div class="row"><button data-rec="mark">Record</button><button data-up="mark">Upload File</button></div></div>
   <label class="f">Start tone<select id="tone"><option value="mid">Starter mid</option><option value="low">Starter low</option><option value="deep">Deep two-tone</option><option value="buzzer">Buzzer</option><option value="horn">Horn</option><option value="current">Starter high</option><option value="simple">Simple beep</option><option value="custom">My sound</option></select></label>
+  <div class="row"><button data-play="beep">Play</button></div>
   <div class="snd"><b>My start sound</b> <small id="st-beep">none saved</small>
-    <div class="row"><button data-rec="beep">Record</button><button data-up="beep">Upload File</button><button data-play="beep">Play</button></div>
+    <div class="row"><button data-rec="beep">Record</button><button data-up="beep">Upload File</button></div>
     <small>Silence at the start of a recording is trimmed, so the clock starts exactly when the sound does.</small></div>
+  <h3>Speaker delay</h3>
+  <p>Bluetooth speakers and earbuds play the tone late, so the clock would start before anyone hears it. Tap <b>Sync Test</b>: the tone repeats and the box flashes when the clock would start. Adjust until the flash and the sound happen together.</p>
+  <div class="snd">
+    <div class="row"><button id="synctest">Sync Test</button><button id="spkminus" aria-label="Less delay">− 10 ms</button><b id="spkval" style="min-width:5em;text-align:center;font-variant-numeric:tabular-nums">0 ms</b><button id="spkplus" aria-label="More delay">+ 10 ms</button></div>
+    <div id="syncflash" style="height:64px;border-radius:10px;background:#222;margin-top:8px"></div>
+  </div>
+  <h3>Timing and detection</h3>
+  <div id="setform"></div>
   <input type="file" id="upfile" accept="audio/*" hidden>
 </section>
 
@@ -195,11 +204,11 @@ const FIELDS=[
  ['persist','Frames something must stay on the line','Higher = more splash-proof',1,8,1],
  ['sens','Sensitivity','Lower catches more, higher ignores ripples',15,200,5],
  ['minRun','Size needed on the line (%)','How much of the line must be covered',2,60,1],
- ['spk','Speaker delay (ms)','Bluetooth speakers are often 150–300 ms late',-100,1000,1],
+ ['spk','Speaker delay (ms)','Easiest to set with Sync Test above',-100,1000,1],
  ['cam','Camera delay (ms)','Subtracted from every finish',-200,500,1],
  ['shadow','Ignore shadows','A darker patch with the same color underneath isn’t counted','chk'],
  ['splash','Ignore white splash and glare','Avoid white caps or shirts with "Anything"','chk'],
- ['fwd','Must come from the approach side','See Line › Which side','chk'],
+ ['fwd','Must come from the approach side','See Settings › Finish line','chk'],
  ['announce','Speak the time out loud','','chk'],
  ['hist','Keep history','Off: just show each time, no log or best','chk']
 ];
@@ -210,9 +219,9 @@ function renderSettings(){
   ?`<label class="f"><span>${l}<small>${h}</small></span><input type="checkbox" id="s-${k}" ${S[k]?'checked':''}></label>`
   :`<label class="f"><span>${l}<small>${h}</small></span><input type="number" inputmode="decimal" id="s-${k}" min="${a}" max="${b}" step="${st}" value="${S[k]}"></label>`).join('')
   +`<div class="row"><button id="resetset">Reset Settings to Defaults</button></div>`;
- FIELDS.forEach(([k,,,a])=>{const el=$('#s-'+k);el.onchange=()=>{S[k]=Array.isArray(a)?el.value:a==='chk'?el.checked:(parseFloat(el.value)||0);save();renderControls();renderLog()}});
+ FIELDS.forEach(([k,,,a])=>{const el=$('#s-'+k);el.onchange=()=>{S[k]=Array.isArray(a)?el.value:a==='chk'?el.checked:(parseFloat(el.value)||0);save();renderControls();renderLog();if(k==='spk')showSpk()}});
  $('#resetset').onclick=()=>{const keep={line:S.line,cap:S.cap,side:S.side,mode:S.mode,det:S.det,spk:S.spk,tone:S.tone,markSrc:S.markSrc};Object.assign(S,DEF,keep);save();renderSettings()};
- $('#tone').value=S.tone;$('#markSrc').value=S.markSrc;
+ $('#tone').value=S.tone;$('#markSrc').value=S.markSrc;if($('#spkval'))showSpk();
 }
 
 /* ---------- saved sounds (IndexedDB) ---------- */
@@ -249,8 +258,23 @@ $$('[data-rec]').forEach(b=>b.onclick=async()=>{
  rec.start();b.textContent='Stop Recording';b.classList.add('on');$('#st-'+k).textContent='recording…';
 });
 $$('[data-play]').forEach(b=>b.onclick=async()=>{const k=b.dataset.play;if(!ctx&&!await initMedia())return;ctx.resume();
- if(k==='beep')startTone(0.05);else if(SND.mark)playBuf(SND.mark,ctx.currentTime+0.05);else if(VB.mark)playBuf(VB.mark,ctx.currentTime+0.05)});
+ if(k==='beep'){if(S.tone==='custom'&&!SND.beep){$('#st-beep').textContent='record or upload a sound first';return}startTone(0.05)}
+ else if(S.markSrc==='custom'){if(SND.mark)playBuf(SND.mark,ctx.currentTime+0.05);else $('#st-mark').textContent='record or upload a recording first'}
+ else if(S.markSrc==='system'&&VB.mark)playBuf(VB.mark,ctx.currentTime+0.05)});
 $('#tone').onchange=e=>{S.tone=e.target.value;save()};
+let syncT=null;
+function showSpk(){$('#spkval').textContent=S.spk+' ms';const el=$('#s-spk');if(el)el.value=S.spk}
+function syncBeat(){
+ if(!syncT)return;const at=startTone(0.15)+S.spk,f=$('#syncflash');
+ setTimeout(()=>{f.style.background='#ffd60a';setTimeout(()=>f.style.background='#222',120)},Math.max(0,at-performance.now()));
+ syncT=setTimeout(syncBeat,1400);
+}
+$('#synctest').onclick=async()=>{if(!ctx&&!await initMedia())return;ctx.resume();
+ if(syncT){clearTimeout(syncT);syncT=null;$('#synctest').textContent='Sync Test';$('#synctest').classList.remove('on')}
+ else{syncT=1;$('#synctest').textContent='Stop Test';$('#synctest').classList.add('on');syncBeat()}};
+$('#spkminus').onclick=()=>{S.spk=Math.max(-100,S.spk-10);save();showSpk()};
+$('#spkplus').onclick=()=>{S.spk=Math.min(1000,S.spk+10);save();showSpk()};
+$$('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(syncT){clearTimeout(syncT);syncT=null;$('#synctest').textContent='Sync Test';$('#synctest').classList.remove('on')}}));
 $('#markSrc').onchange=e=>{S.markSrc=e.target.value;save()};
 
 /* ---------- media ---------- */
@@ -316,7 +340,7 @@ function onAudio(e){
 }
 function ctxToPerf(ct){const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
  if(ts&&ts.performanceTime>0&&ts.contextTime>0)return ts.performanceTime+(ct-ts.contextTime)*1000;
- return performance.now()+(ct-ctx.currentTime)*1000}
+ return performance.now()+(ct-ctx.currentTime)*1000+((ctx.outputLatency||ctx.baseLatency||0)*1000)}
 function playBuf(buf,when){const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start(when);return ctxToPerf(when)}
 /* two-tone starter: a 0.5 s blast of two square waves a third apart, softened a little */
 const TONES={current:[[1000,1260],'square'],mid:[[780,980],'square'],low:[[620,780],'square'],deep:[[500,630],'square'],buzzer:[[440,554],'sawtooth'],horn:[[350,440],'sawtooth'],simple:[[1046],'square']};
@@ -425,7 +449,7 @@ function ready(){
  cancelAll();$('#finbox').classList.remove('show');$('#time').textContent='0.00';
  if(!stream){setState('idle','Tap Start Camera');return}
  if(!S.line){setState('idle','Tap two points on the video to set the finish line');return}
- if(S.det==='cap'&&!S.cap){setState('idle','Pick the color first (Line)');return}
+ if(S.det==='cap'&&!S.cap){setState('idle','Pick the color first (Settings › Finish line)');return}
  if(S.mode==='auto'){autoOn=false;setState('ready','Press Start Auto when the athlete is ready')}
  else setState('ready','Press Start as you yell “go”. Tap two points to move the line.');
 }
@@ -494,7 +518,7 @@ function tick(){
  }
  drawOverlay();
  if($('#p-cam').classList.contains('open'))updateCheck();
- if($('#p-setup').classList.contains('open')){$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line'}
+ if($('#p-set').classList.contains('open')){$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line'}
  requestAnimationFrame(tick);
 }
 
@@ -528,7 +552,7 @@ ov.addEventListener('pointerdown',e=>{
   const x=Math.round(nx*W),y=Math.round(ny*H),d=px.getImageData(Math.max(0,x-2),Math.max(0,y-2),5,5).data;
   let R=0,G=0,B=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}const c=d.length/4;R/=c;G/=c;B/=c;
   const[h,s]=hueSat(R,G,B);S.cap={h,s,rgb:`rgb(${R|0},${G|0},${B|0})`};save();
-  picking=null;hint(s<0.3?'That color is too washed-out to track. Try a brighter one.':'');paintSwatch();if(st==='idle')ready();openPanel('setup');
+  picking=null;hint(s<0.3?'That color is too washed-out to track. Try a brighter one.':'');paintSwatch();if(st==='idle')ready();openPanel('set');
   return;
  }
  if(!stream){initMedia();return}
@@ -592,7 +616,6 @@ $('#primary').onclick=async()=>{
  else{if(st==='ready')startAuto();else if(st==='idle')ready();else{autoOn=false;ready()}}
 };
 $('#runcheck').onclick=async()=>{await initMedia()};
-$('#testbeep').onclick=async()=>{if(!ctx&&!await initMedia())return;ctx.resume();startTone(0.05)};
 $('#drawline').onclick=async()=>{if(!stream&&!await initMedia())return;if(st==='result'||st==='wait'){autoOn=false;ready()}closePanels();pts=[];hint('Tap one end of the finish line')};
 $('#flip').onclick=()=>{S.side*=-1;save();buildSamples()};
 $('#det').value=S.det;$('#det').onchange=e=>{S.det=e.target.value;save();if(L){L.readyL=L.readyP=false}if(st==='idle'||st==='ready')ready()};
