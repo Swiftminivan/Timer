@@ -54,7 +54,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.21</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.22<span id="profname"></span></small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -131,7 +131,14 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 
 <section class="sheet" id="p-set">
   <h2>Settings <button data-close aria-label="Close" class="x">✕</button></h2>
-  <h3 style="margin-top:4px">Finish line</h3>
+  <h3 style="margin-top:4px">Recognition</h3>
+  <p>A profile collects training examples for one place and situation, like “Underwaters.” In this version, detection still uses the settings below. Learning from your examples comes in the next version.</p>
+  <label class="f"><span>Profile</span><select id="rprof"></select></label>
+  <div class="row"><button id="rtrain">Train…</button><button id="rlib">Library</button><button id="rmore">More ▾</button></div>
+  <div class="row" id="rmorerow" style="display:none"><button id="rnew">New Profile</button><button id="rren">Rename</button><button id="rdelp">Delete Profile</button><button id="rexp">Export</button><button id="rimp">Import</button></div>
+  <input type="file" id="rimpfile" accept=".json,application/json" hidden>
+  <p id="rmsg" style="color:var(--acc)"></p>
+  <h3>Finish line</h3>
 <div id="lineset">
   <p>Put the phone square to the finish, right on the line. Tap the video (or <b>Draw Line</b>), then tap two points. Keep tapping pairs to redraw it as often as you like, until you press Start.</p>
   <div class="row"><button class="pri" id="drawline">Draw Line</button></div>
@@ -184,6 +191,78 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <div id="setform"></div>
   <input type="file" id="upfile" accept="audio/*" hidden>
 </section>
+
+<style>
+.full{position:fixed;inset:0;background:#000;z-index:8;display:none;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.full.open{display:flex}
+.fhead{display:flex;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap}
+.fhead h2{font-size:18px;margin:0 auto 0 4px}
+.fbody{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}
+#trstage{position:relative;flex:1;min-height:0;background:#050505}
+#tv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#tov{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#trbar{padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+#trstat{font-size:15px;color:#c8c8c2;font-variant-numeric:tabular-nums}
+#trmsg{font-size:17px;font-weight:700;color:var(--acc)}
+#trrev{display:none;flex-direction:column;gap:6px}
+#trrev.on{display:flex}
+#trrev input[type=range]{width:100%;height:44px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.lcard{position:relative;border:1px solid #2a2a2a;border-radius:10px;overflow:hidden;background:#111;cursor:pointer}
+.lcard img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#222}
+.lcard .lb{position:absolute;left:6px;top:6px;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;background:#000c}
+.lcard .fn{font-size:12px;color:#999;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcard.ex{opacity:.4}
+.lcard .ck{position:absolute;right:6px;top:6px;width:24px;height:24px;accent-color:var(--acc)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:36px;padding:0 12px;font-size:14px;border-radius:18px}
+.chips button.on{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700}
+.strip{display:flex;gap:4px;overflow-x:auto;padding:6px 0}
+.strip img{height:64px;border:2px solid transparent;border-radius:4px}
+.strip img.sel{border-color:var(--go)}
+.c-confirmed{color:#2ee66b}.c-adjusted{color:#ffd60a}.c-negative{color:#ff6b6b}.c-missed{color:#3fa9ff}
+</style>
+<div class="full" id="train" role="dialog" aria-label="Training">
+  <div class="fhead"><h2 id="trtitle">Training</h2><button id="trend">End Session</button></div>
+  <div id="trpick" class="fbody">
+    <p>Training saves examples of real crossings to the <b id="trpname"></b> profile, so it can learn what an athlete crossing your line looks like.</p>
+    <p>Pick all the videos you want to review at once. In Photos or Files, tap <b>Select</b>, then <b>Select All</b>. The app plays them one after another and stops at each crossing for your call. Videos you already finished are skipped.</p>
+    <label class="f"><span>Playback speed<small>Slower is more precise; faster gets through more videos</small></span><select id="trspeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+    <div class="row"><button class="pri" id="trchoose">Choose Videos</button></div>
+    <input type="file" id="trfiles" accept="video/*" multiple hidden>
+    <p id="trpickmsg" style="color:var(--acc)"></p>
+  </div>
+  <div id="trsum" class="fbody" style="display:none"></div>
+  <div id="trstage" style="display:none"><video id="tv" playsinline muted preload="auto"></video><canvas id="tov"></canvas></div>
+  <div id="trbar" style="display:none">
+    <div id="trmsg"></div>
+    <div id="trstat"></div>
+    <div class="row" id="trplayrow"><button class="pri" id="trgo">Start Session</button><button id="trpause">Pause</button><button id="trmark">Mark Crossing Here</button><button id="trredraw">Redraw Line</button><button id="trskip">Skip Video</button></div>
+    <div id="trrev">
+      <input type="range" id="trrange" min="0" max="0" value="0" aria-label="Frame">
+      <div class="row" style="justify-content:center"><button id="trprev">◀ Prev</button><button class="pri" id="trsave">✓ Save This Frame</button><button id="trnext">Next ▶</button></div>
+      <div class="row" style="justify-content:center"><button id="trneg">Not a Crossing</button><button id="trskipx">Skip</button></div>
+    </div>
+  </div>
+</div>
+<div class="full" id="lib" role="dialog" aria-label="Library">
+  <div class="fhead"><h2 id="libtitle">Library</h2><button id="libsel">Select</button><button id="libdel" style="display:none">Delete</button><button id="libclose" class="x" aria-label="Close" style="font-size:20px;min-width:44px;padding:0">✕</button></div>
+  <div class="fbody">
+    <div id="libsum" style="color:#c8c8c2;font-size:15px;margin-bottom:6px"></div>
+    <div class="chips" id="libchips"></div>
+    <div class="lgrid" id="libgrid"></div>
+  </div>
+</div>
+<div class="full" id="libview" role="dialog" aria-label="Example" style="z-index:9">
+  <div class="fhead"><h2 id="lvtitle">Example</h2><button id="lvclose" class="x" aria-label="Close" style="font-size:20px;min-width:44px;padding:0">✕</button></div>
+  <div class="fbody">
+    <img id="lvimg" alt="Labeled frame" style="width:100%;max-height:45vh;object-fit:contain;background:#111;border-radius:8px">
+    <p id="lvinfo" style="margin:8px 0"></p>
+    <div style="font-size:14px;color:#c8c8c2">What the app learns from (the area around your line, turned so the athlete always travels left to right):</div>
+    <div class="strip" id="lvstrip"></div>
+    <div class="row"><button id="lvex">Exclude</button><button id="lvdel">Delete</button></div>
+  </div>
+</div>
 
 <div id="clip" role="dialog" aria-label="Finish frame">
   <div class="row" style="justify-content:space-between;margin:6px 0"><b>Finish frame</b><button id="clipreset">Reset</button></div>
@@ -471,17 +550,18 @@ function sayMark(){
 }
 /* ---------- line geometry + detection ---------- */
 let L=null;
-function buildSamples(){
- L=null;if(!S.line)return;
- const ax=S.line[0]*W,ay=S.line[1]*H,bx=S.line[2]*W,by=S.line[3]*H,len=Math.hypot(bx-ax,by-ay);if(len<8)return;
- const n=Math.round(len),dx=(bx-ax)/len,dy=(by-ay)/len,nx=-dy,ny=dx,D=Math.max(8,W*0.05)*S.side;
+function buildSamples(){L=makeL(S.line,S.side,W,H)}
+function makeL(line,side,W,H){
+ if(!line)return null;
+ const ax=line[0]*W,ay=line[1]*H,bx=line[2]*W,by=line[3]*H,len=Math.hypot(bx-ax,by-ay);if(len<8)return null;
+ const n=Math.round(len),dx=(bx-ax)/len,dy=(by-ay)/len,nx=-dy,ny=dx,D=Math.max(8,W*0.05)*side;
  const mk=off=>{const a=new Int32Array(n*3);for(let i=0;i<n;i++)for(let k=-1;k<=1;k++){
   let x=Math.round(ax+dx*i+nx*(off+k*1.5)),y=Math.round(ay+dy*i+ny*(off+k*1.5));
   x=Math.min(W-1,Math.max(0,x));y=Math.min(H-1,Math.max(0,y));a[i*3+k+1]=(y*W+x)*4}return a};
  const li=mk(0),pi=mk(D);
  const ZD=Math.round(W*0.3),STEP=2,cols=Math.max(2,Math.floor(n/STEP)),rows=Math.max(2,Math.floor(ZD/STEP)),zi=new Int32Array(cols*rows),sg=Math.sign(D)||1;
  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){let x=Math.round(ax+dx*c*STEP+nx*sg*r*STEP),y=Math.round(ay+dy*c*STEP+ny*sg*r*STEP);x=Math.min(W-1,Math.max(0,x));y=Math.min(H-1,Math.max(0,y));zi[r*cols+c]=(y*W+x)*4}
- L={li,pi,bgL:new Float32Array(li.length*3),bgP:new Float32Array(pi.length*3),readyL:false,readyP:false,ax,ay,bx,by,nx,ny,D,
+ return{li,pi,bgL:new Float32Array(li.length*3),bgP:new Float32Array(pi.length*3),readyL:false,readyP:false,ax,ay,bx,by,nx,ny,D,
   Z:{zi,cols,rows,step:STEP,depth:ZD,sg,bg:new Float32Array(cols*rows*3),fg:new Uint8Array(cols*rows),ready:false,reach:0}};
 }
 function hueSat(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn;let h=0;
@@ -497,8 +577,8 @@ function isFg(r,g,b,bg,o){
 /* long-body check: flood-fill changed cells from the line back into the approach zone; returns how far (0–1) a connected shape reaches */
 /* skin tones of every shade share a narrow color band (YCbCr chroma); they differ mostly in brightness */
 function isSkin(r,g,b){const y=0.299*r+0.587*g+0.114*b,cb=128-0.168736*r-0.331264*g+0.5*b,cr=128+0.5*r-0.418688*g-0.081312*b;return y>25&&cb>=77&&cb<=127&&cr>=133&&cr<=173}
-function bodyReach(d){
- const Z=L.Z,{zi,cols,rows,bg,fg}=Z,init=!Z.ready;
+function bodyReach(d,Lx=L){
+ const Z=Lx.Z,{zi,cols,rows,bg,fg}=Z,init=!Z.ready;
  for(let k=0;k<zi.length;k++){const p=zi[k],r=d[p],g=d[p+1],b=d[p+2],o=k*3;
   if(init){bg[o]=r;bg[o+1]=g;bg[o+2]=b}
   const f=isFg(r,g,b,bg,o);fg[k]=f&&(!S.skinOnly||isSkin(r,g,b))?1:0;
@@ -529,7 +609,7 @@ let occL=0,occP=0,fpsN=0,fps=0;
 const det={cnt:0,first:0,prev:0,firstRi:0,lastPre:-1e9,prevFrame:0};
 function frame(now,meta){
  const t=(meta&&meta.captureTime)?(hasCapT=true,meta.captureTime):now;
- fpsN++;fc++;
+ fpsN++;if(TR.active)return;fc++;
  px.drawImage(vid,0,0,W,H);
  ring[ri].getContext('2d').drawImage(pc,0,0);ringT[ri]=t;const thisRi=ri;ri=(ri+1)%RING;
  if(L){const d=px.getImageData(0,0,W,H).data;
@@ -636,23 +716,23 @@ function tick(){
   const left=Math.ceil((nextAuto-now)/1000);$('#time').textContent=String(Math.max(0,left));
   if(now>=nextAuto)startSeq();
  }
- drawOverlay();
+ drawOverlay();if(TR.active)trDraw();
  if($('#p-cam').classList.contains('open'))updateCheck();
  if($('#p-set').classList.contains('open')){drawDirPrev();$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line';$('#lbnow').textContent=!S.longBody?'off':L?Math.round(L.Z.reach*100)+'% (needs '+Math.round(S.longLen*100)+'%)':'no line'}
  requestAnimationFrame(tick);
 }
 
 /* ---------- overlay + line drawing ---------- */
-let picking=null,pts=[],ptsT=0;
+let picking=null,pts=[],ptsT=0,ovArrow=null;
 function stopPicking(){if(picking||pts.length){picking=null;pts=[];hint('')}}
 function vRect(cw,ch){const vw=vid.videoWidth||16,vh=vid.videoHeight||9,s=Math.min(cw/vw,ch/vh);return{x:(cw-vw*s)/2,y:(ch-vh*s)/2,w:vw*s,h:vh*s}}
-function drawLineGfx(oc,X,Y){
- if(!L)return;
+function drawLineGfx(oc,X,Y,Lx=L,oL=occL,oP=occP){
+ if(!Lx)return;const L=Lx;
  if(S.longBody&&S.det!=='cap'){const Z=L.Z,ox=L.nx*Z.sg*Z.depth,oy=L.ny*Z.sg*Z.depth,lit=Z.reach>=S.longLen;
   oc.fillStyle=lit?'rgba(46,230,107,.22)':'rgba(255,214,10,.12)';oc.beginPath();oc.moveTo(X(L.ax),Y(L.ay));oc.lineTo(X(L.bx),Y(L.by));oc.lineTo(X(L.bx+ox),Y(L.by+oy));oc.lineTo(X(L.ax+ox),Y(L.ay+oy));oc.closePath();oc.fill();
   const rx=S.longLen;oc.setLineDash([3,5]);oc.lineWidth=2;oc.strokeStyle='rgba(255,214,10,.6)';oc.beginPath();oc.moveTo(X(L.ax+ox*rx),Y(L.ay+oy*rx));oc.lineTo(X(L.bx+ox*rx),Y(L.by+oy*rx));oc.stroke();oc.setLineDash([])}
  {
-  const on=occL>=S.minRun,pon=occP>=S.minRun;
+  const on=oL>=S.minRun,pon=oP>=S.minRun;
   oc.lineWidth=5;oc.strokeStyle=on?'#2ee66b':'#ffd60a';
   oc.beginPath();oc.moveTo(X(L.ax),Y(L.ay));oc.lineTo(X(L.bx),Y(L.by));oc.stroke();
   const ox=L.nx*L.D,oy=L.ny*L.D;
@@ -661,6 +741,7 @@ function drawLineGfx(oc,X,Y){
   const mx=(L.ax+L.bx)/2,my=(L.ay+L.by)/2,sx=X(mx+ox*2.2),sy=Y(my+oy*2.2),ex=X(mx+ox*0.4),ey=Y(my+oy*0.4);
   oc.strokeStyle='#ffd60a';oc.fillStyle='#ffd60a';oc.lineWidth=3;
   oc.beginPath();oc.moveTo(sx,sy);oc.lineTo(ex,ey);oc.stroke();
+  drawLineGfx.arrow={x:(sx+ex)/2,y:(sy+ey)/2,len:Math.hypot(ex-sx,ey-sy)};
   const a=Math.atan2(ey-sy,ex-sx);oc.beginPath();oc.moveTo(ex,ey);oc.lineTo(ex-12*Math.cos(a-0.5),ey-12*Math.sin(a-0.5));oc.lineTo(ex-12*Math.cos(a+0.5),ey-12*Math.sin(a+0.5));oc.fill();
  }
 }
@@ -676,7 +757,7 @@ function drawOverlay(){
  if(ov.width!==Math.round(cw*dpr)||ov.height!==Math.round(ch*dpr)){ov.width=Math.round(cw*dpr);ov.height=Math.round(ch*dpr)}
  oc.setTransform(dpr,0,0,dpr,0,0);oc.clearRect(0,0,cw,ch);
  const r=vRect(cw,ch),X=x=>r.x+x/W*r.w,Y=y=>r.y+y/H*r.h;
- if(st!=='result')drawLineGfx(oc,X,Y);
+ drawLineGfx.arrow=null;if(st!=='result')drawLineGfx(oc,X,Y);ovArrow=drawLineGfx.arrow;
  if(pts.length===1){oc.fillStyle='#ffd60a';oc.beginPath();oc.arc(r.x+pts[0][0]*r.w,r.y+pts[0][1]*r.h,9,0,7);oc.fill()}
 }
 ov.addEventListener('pointerdown',e=>{
@@ -692,6 +773,7 @@ ov.addEventListener('pointerdown',e=>{
  if(!stream){initMedia();return}
  const canDraw=st==='idle'||st==='ready'||(st==='result'&&!autoOn);
  if(!canDraw)return;
+ if(ovArrow){const ax=e.clientX-b.left,ay=e.clientY-b.top;if(Math.hypot(ax-ovArrow.x,ay-ovArrow.y)<Math.max(30,ovArrow.len*0.6)){S.side*=-1;save();buildSamples();pts=[];hint('Direction switched');setTimeout(()=>{if($('#hint').textContent==='Direction switched')hint('')},1800);return}}
  if(st==='result')ready();
  const now=performance.now();
  if(pts.length===1&&now-ptsT>10000)pts=[];
@@ -824,6 +906,247 @@ function refreshFin(){
  const im=new Image();im.onload=()=>drawFin(im,CL.line);im.src=CL.frames[CL.trig].u;
 }
 $('#finbox').onclick=()=>{if(LASTSEC)openClip(LASTSEC.id)};
+
+/* ================= Recognition profiles, training, library (v1.22) ================= */
+idb.del=async k=>{try{const db=await new Promise((ok,no)=>{const r=indexedDB.open('linetimer',1);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});return new Promise(ok=>{const t=db.transaction('s','readwrite');t.objectStore('s').delete(k);t.oncomplete=()=>ok(true);t.onerror=()=>ok(false)})}catch(e){return false}};
+let PROFILES=[];try{PROFILES=JSON.parse(localStorage.getItem('lt.profiles')||'[]')||[]}catch(e){}
+const saveProfiles=()=>{try{localStorage.setItem('lt.profiles',JSON.stringify(PROFILES))}catch(e){}};
+if(!S.profile||(S.profile!=='standard'&&!PROFILES.some(p=>p.id===S.profile)))S.profile='standard';
+const curProf=()=>PROFILES.find(p=>p.id===S.profile)||null;
+const LABELS={confirmed:'✓ Correct',adjusted:'Adjusted',negative:'Not a crossing',missed:'Marked by you'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function exList(pid){return(await idb.get('exlist:'+pid))||[]}
+async function setExList(pid,l){return idb.set('exlist:'+pid,l)}
+function renderProfiles(){
+ const sel=$('#rprof');sel.innerHTML='<option value="standard">Standard</option>'+PROFILES.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+ sel.value=S.profile;const p=curProf();
+ $('#rtrain').disabled=false;$('#rlib').disabled=!p;$('#rren').disabled=!p;$('#rdelp').disabled=!p;$('#rexp').disabled=!p;
+ $('#profname').textContent=p?' · '+p.name:'';
+}
+function rmsg(t){$('#rmsg').textContent=t}
+$('#rprof').onchange=e=>{S.profile=e.target.value;save();renderProfiles();rmsg('')};
+$('#rmore').onclick=()=>{const r=$('#rmorerow');r.style.display=r.style.display==='none'?'flex':'none'};
+function newProfile(){const name=(prompt('Name for the new profile (for example "Underwaters")','')||'').trim();if(!name)return null;
+ const p={id:'p'+Date.now().toString(36),name,created:Date.now()};PROFILES.push(p);saveProfiles();S.profile=p.id;save();renderProfiles();rmsg(`Created "${name}".`);return p}
+$('#rnew').onclick=newProfile;
+$('#rren').onclick=()=>{const p=curProf();if(!p)return;const n=(prompt('New name',p.name)||'').trim();if(n){p.name=n;saveProfiles();renderProfiles()}};
+$('#rdelp').onclick=async()=>{const p=curProf();if(!p)return;const l=await exList(p.id);
+ if(!confirm(`Delete the profile "${p.name}" and its ${l.length} examples? This can’t be undone. (Export it first if you want a backup.)`))return;
+ for(const m of l)await idb.del('ex:'+p.id+':'+m.id);await idb.del('exlist:'+p.id);await idb.del('done:'+p.id);
+ PROFILES=PROFILES.filter(x=>x.id!==p.id);saveProfiles();S.profile='standard';save();renderProfiles();rmsg(`Deleted "${p.name}".`)};
+$('#rexp').onclick=async()=>{const p=curProf();if(!p)return;rmsg('Preparing export…');
+ const l=await exList(p.id),ex=[];for(const m of l){const e=await idb.get('ex:'+p.id+':'+m.id);if(e)ex.push(e)}
+ const blob=new Blob([JSON.stringify({app:'Line Timer',kind:'recognition-profile',version:1,profile:{name:p.name,created:p.created},examples:ex})],{type:'application/json'});
+ const fn=p.name.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'_profile.json';
+ try{const f=new File([blob],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});rmsg(`Exported ${ex.length} examples.`);return}}catch(e){if(e&&e.name==='AbortError'){rmsg('');return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);rmsg(`Exported ${ex.length} examples.`)};
+$('#rimp').onclick=()=>{$('#rimpfile').value='';$('#rimpfile').click()};
+$('#rimpfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;rmsg('Importing…');
+ try{const d=JSON.parse(await f.text());if(d.kind!=='recognition-profile'||!Array.isArray(d.examples))throw new Error('bad');
+  let name=d.profile&&d.profile.name||'Imported';if(PROFILES.some(p=>p.name===name))name+=' (imported)';
+  const p={id:'p'+Date.now().toString(36),name,created:Date.now()};const list=[];
+  for(const x of d.examples){const id=x.id||('e'+Math.random().toString(36).slice(2));const ex={...x,id,pid:p.id};await idb.set('ex:'+p.id+':'+id,ex);list.push(metaOf(ex))}
+  await setExList(p.id,list);PROFILES.push(p);saveProfiles();S.profile=p.id;save();renderProfiles();rmsg(`Imported "${name}" with ${list.length} examples.`);
+ }catch(err){rmsg('That file isn’t a Line Timer profile.')}};
+const metaOf=ex=>({id:ex.id,label:ex.label,excluded:!!ex.excluded,file:ex.file||'',created:ex.created,thumb:ex.thumb});
+
+/* ---- canonical "same view": rotate/flip/scale the area around the line so travel is always left→right ---- */
+function canonFrame(src,Lx,sw,sh){
+ const c=document.createElement('canvas');c.width=96;c.height=64;const g=c.getContext('2d');
+ const len=Math.hypot(Lx.bx-Lx.ax,Lx.by-Lx.ay)||1,dx=(Lx.bx-Lx.ax)/len,dy=(Lx.by-Lx.ay)/len,sg=Math.sign(Lx.D)||1,tx=-Lx.nx*sg,ty=-Lx.ny*sg,k=56/len,Mx=(Lx.ax+Lx.bx)/2,My=(Lx.ay+Lx.by)/2;
+ g.fillStyle='#000';g.fillRect(0,0,96,64);
+ g.setTransform(k*tx,k*dx,k*ty,k*dy,64-k*(tx*Mx+ty*My),32-k*(dx*Mx+dy*My));
+ g.drawImage(src,0,0,sw,sh);g.setTransform(1,0,0,1,0,0);
+ g.strokeStyle='rgba(46,230,107,.8)';g.lineWidth=1;g.beginPath();g.moveTo(64.5,4);g.lineTo(64.5,60);g.stroke();
+ return c.toDataURL('image/jpeg',0.8);
+}
+
+/* ---------------- training session ---------------- */
+const tv=$('#tv'),tov=$('#tov'),toc=tov.getContext('2d'),tpc=document.createElement('canvas'),tpx=tpc.getContext('2d',{willReadFrequently:true});
+const TRING=48,TAFTER=10;
+const TR={active:false,mode:'pick',files:[],idx:0,line:null,side:1,W:320,H:180,L:null,ring:[],ringT:new Array(TRING).fill(-1),ri:0,fc:0,
+ occL:0,occP:0,det:null,refract:-1,pending:null,rev:null,sel:0,pts:[],counts:{reviewed:0,saved:0,neg:0,missed:0,skipped:0},done:new Set(),url:null,arrow:null,playing:false};
+function trShow(mode){TR.mode=mode;const pick=mode==='pick'||mode==='end';
+ $('#trpick').style.display=mode==='pick'?'':'none';$('#trsum').style.display=mode==='end'?'':'none';$('#trstage').style.display=pick?'none':'';$('#trbar').style.display=pick?'none':'flex';
+ $('#trrev').classList.toggle('on',mode==='review');$('#trplayrow').style.display=mode==='review'?'none':'flex';
+ $('#trgo').style.display=mode==='line'?'':'none';
+ for(const id of ['#trpause','#trmark','#trredraw','#trskip'])$(id).style.display=mode==='play'||mode==='paused'?'':'none';
+ $('#trpause').textContent=mode==='paused'?'Resume':'Pause';
+}
+const pl=(n,a,b)=>n+' '+(n===1?a:b);
+function trStat(){const c=TR.counts;$('#trstat').textContent=`Video ${Math.min(TR.idx+1,TR.files.length)} of ${TR.files.length}${TR.files[TR.idx]?' · '+TR.files[TR.idx].name:''} · ${pl(c.reviewed,'crossing','crossings')} reviewed (${c.saved} saved, ${c.neg} not a crossing, ${c.missed} marked)`}
+function trMsg(t){$('#trmsg').textContent=t}
+async function openTraining(){
+ let p=curProf();
+ if(!p){if(!confirm('Training saves examples to a profile. Create a new profile now?'))return;p=newProfile();if(!p)return}
+ closePanels();TR.active=true;TR.counts={reviewed:0,saved:0,neg:0,missed:0,skipped:0};
+ $('#trtitle').textContent='Training · '+p.name;$('#trpname').textContent=p.name;$('#trpickmsg').textContent='';
+ try{TR.done=new Set((await idb.get('done:'+p.id))||[])}catch(e){TR.done=new Set()}
+ $('#train').classList.add('open');trShow('pick');
+ if(ctx)ctx.resume().catch(()=>{});
+}
+$('#rtrain').onclick=openTraining;
+$('#trchoose').onclick=()=>{$('#trfiles').value='';$('#trfiles').click()};
+$('#trfiles').onchange=async e=>{
+ const all=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ const todo=all.filter(f=>!TR.done.has(f.name+'|'+f.size));
+ if(!todo.length){$('#trpickmsg').textContent=all.length?`All ${all.length} of those videos were already reviewed for this profile.`:'No videos chosen.';return}
+ $('#trpickmsg').textContent=all.length>todo.length?`Skipping ${all.length-todo.length} already reviewed.`:'';
+ TR.files=todo;TR.idx=0;tv.playbackRate=+$('#trspeed').value;
+ await trLoad(0);
+ TR.line=S.trainLine||S.line||[0.5,0.15,0.5,0.85];TR.side=S.trainSide||S.side||1;trBuild();
+ trShow('line');trMsg('Tap two points on the video to set the line. Tap the arrow to switch direction. Then press Start Session.');trStat();
+};
+async function trLoad(i){
+ if(TR.url)URL.revokeObjectURL(TR.url);TR.url=URL.createObjectURL(TR.files[i]);tv.src=TR.url;tv.playbackRate=+$('#trspeed').value;
+ await new Promise(r=>{const done=()=>{tv.removeEventListener('loadeddata',done);r()};tv.addEventListener('loadeddata',done);tv.load();setTimeout(r,4000)});
+ TR.W=320;TR.H=Math.max(90,Math.round(320*(tv.videoHeight||9)/(tv.videoWidth||16)));tpc.width=TR.W;tpc.height=TR.H;
+ TR.ring=Array.from({length:TRING},()=>{const c=document.createElement('canvas');c.width=TR.W;c.height=TR.H;return c});TR.ringT.fill(-1);TR.ri=0;TR.fc=0;
+ TR.det={cnt:0,first:0,firstRi:0,lastPre:-1e9,prevFrame:0,long:false};TR.refract=-1;TR.pending=null;TR.needClear=false;TR.clearN=0;
+ try{tv.currentTime=0.05}catch(e){}
+ if(TR.L){TR.L.readyL=TR.L.readyP=false;TR.L.Z.ready=false}
+ trBuild();
+}
+function trBuild(){TR.L=makeL(TR.line,TR.side,TR.W,TR.H)}
+function trRect(){const b=tov.getBoundingClientRect(),vw=tv.videoWidth||16,vh=tv.videoHeight||9,s=Math.min(b.width/vw,b.height/vh);return{b,x:(b.width-vw*s)/2,y:(b.height-vh*s)/2,w:vw*s,h:vh*s}}
+function trDraw(){
+ if(!TR.active||TR.mode==='pick'||TR.mode==='end')return;
+ const dpr=devicePixelRatio||1,cw=tov.clientWidth,ch=tov.clientHeight;
+ if(tov.width!==Math.round(cw*dpr)||tov.height!==Math.round(ch*dpr)){tov.width=Math.round(cw*dpr);tov.height=Math.round(ch*dpr)}
+ toc.setTransform(dpr,0,0,dpr,0,0);toc.clearRect(0,0,cw,ch);
+ const r=trRect();
+ if(TR.mode==='review'&&TR.rev){const f=TR.rev.frames[TR.sel];if(f)toc.drawImage(f.c,r.x,r.y,r.w,r.h)}
+ drawLineGfx.arrow=null;drawLineGfx(toc,x=>r.x+x/TR.W*r.w,y=>r.y+y/TR.H*r.h,TR.L,TR.occL,TR.occP);TR.arrow=drawLineGfx.arrow;
+ if(TR.pts.length===1){toc.fillStyle='#ffd60a';toc.beginPath();toc.arc(r.x+TR.pts[0][0]*r.w,r.y+TR.pts[0][1]*r.h,9,0,7);toc.fill()}
+}
+tov.addEventListener('pointerdown',e=>{
+ if(TR.mode!=='line')return;
+ const r=trRect(),px0=e.clientX-r.b.left,py0=e.clientY-r.b.top;
+ if(TR.arrow&&Math.hypot(px0-TR.arrow.x,py0-TR.arrow.y)<Math.max(30,TR.arrow.len*0.6)){TR.side*=-1;trBuild();TR.pts=[];trMsg('Direction switched. Press Start Session when ready.');return}
+ const nx=Math.min(1,Math.max(0,(px0-r.x)/r.w)),ny=Math.min(1,Math.max(0,(py0-r.y)/r.h));
+ TR.pts.push([nx,ny]);
+ if(TR.pts.length===2){const[a,b2]=TR.pts;TR.pts=[];if(Math.hypot((a[0]-b2[0])*TR.W,(a[1]-b2[1])*TR.H)<8){trMsg('Too short. Tap two points farther apart.');return}
+  TR.line=[a[0],a[1],b2[0],b2[1]];trBuild();trMsg('Line set. Tap two more points to redraw, or press Start Session.')}
+ else trMsg('Now tap the other end of the line.');
+});
+function trPlay(){trShow('play');trMsg('Watching for crossings…');trStat();tv.playbackRate=+$('#trspeed').value;tv.play().catch(()=>{trShow('paused');trMsg('Tap Resume to play.')});trLoop()}
+$('#trgo').onclick=()=>{S.trainLine=TR.line;S.trainSide=TR.side;save();if(TR.L){TR.L.readyL=TR.L.readyP=false;TR.L.Z.ready=false}trPlay()};
+$('#trpause').onclick=()=>{if(TR.mode==='play'){tv.pause();trShow('paused');trMsg('Paused.')}else trPlay()};
+$('#trredraw').onclick=()=>{tv.pause();trShow('line');$('#trgo').textContent='Continue';trMsg('Tap two points to redraw the line, or tap the arrow. Then press Continue.')};
+$('#trskip').onclick=()=>trNextVideo(true);
+$('#trmark').onclick=()=>{if(TR.pending||TR.mode!=='play')return;TR.pending={after:TR.fc+6,firstT:null,markT:TR.ringT[(TR.ri-1+TRING)%TRING],kind:'missed'};trMsg('Marking…')};
+$('#trend').onclick=()=>trFinish();
+let trLoopOn=false;
+function trLoop(){if(trLoopOn)return;trLoopOn=true;
+ const step=(now,meta)=>{if(!TR.active){trLoopOn=false;return}
+  if(TR.mode==='play'&&!tv.paused)trFrame(meta?meta.mediaTime:tv.currentTime);
+  if(tv.requestVideoFrameCallback)tv.requestVideoFrameCallback(step);else requestAnimationFrame(()=>step(0,null))};
+ if(tv.requestVideoFrameCallback)tv.requestVideoFrameCallback(step);else requestAnimationFrame(()=>step(0,null));
+}
+function trFrame(t){
+ TR.fc++;tpx.drawImage(tv,0,0,TR.W,TR.H);
+ TR.ring[TR.ri].getContext('2d').drawImage(tpc,0,0);TR.ringT[TR.ri]=t;const thisRi=TR.ri;TR.ri=(TR.ri+1)%TRING;
+ const Lx=TR.L;if(!Lx)return;
+ const d=tpx.getImageData(0,0,TR.W,TR.H).data;
+ TR.occL=zone(d,Lx.li,Lx.bgL,!Lx.readyL);Lx.readyL=true;TR.occP=zone(d,Lx.pi,Lx.bgP,!Lx.readyP);Lx.readyP=true;
+ Lx.Z.reach=S.longBody&&S.det!=='cap'?bodyReach(d,Lx):0;
+ const D=TR.det;
+ if(TR.occP>=S.minRun)D.lastPre=t*1000;
+ if(TR.needClear){if(TR.occL<S.minRun){if(++TR.clearN>=3)TR.needClear=false}else TR.clearN=0}
+ if(!TR.pending&&!TR.needClear&&t>TR.refract){
+  if(TR.occL>=S.minRun){
+   if(D.cnt===0){D.first=t;D.firstRi=thisRi;D.long=false}
+   D.cnt++;if(S.longBody&&S.det!=='cap'&&Lx.Z.reach>=S.longLen)D.long=true;
+   if(D.cnt>=S.persist&&(!(S.longBody&&S.det!=='cap')||D.long)){
+    if(S.fwd&&S.det!=='cap'&&D.lastPre<D.first*1000-1000)D.cnt=0;
+    else{TR.pending={after:TR.fc+TAFTER,firstT:D.first,kind:'detected'};D.cnt=0}
+   }
+  }else D.cnt=0;
+ }
+ if(TR.pending&&TR.fc>=TR.pending.after)trReview();
+}
+function trReview(){
+ tv.pause();const P=TR.pending;
+ const frames=[];for(let k=0;k<TRING;k++){const i=(TR.ri+k)%TRING;if(TR.ringT[i]<0)continue;const c=document.createElement('canvas');c.width=TR.W;c.height=TR.H;c.getContext('2d').drawImage(TR.ring[i],0,0);frames.push({c,t:TR.ringT[i]})}
+ let det=-1,sel;
+ if(P.kind==='detected'){det=frames.findIndex(f=>f.t===P.firstT);sel=det<0?Math.max(0,frames.length-TAFTER-1):det}
+ else{sel=frames.findIndex(f=>f.t===P.markT);if(sel<0)sel=Math.max(0,frames.length-7)}
+ TR.rev={frames,det,kind:P.kind,file:TR.files[TR.idx]};TR.sel=sel;TR.pending=null;
+ $('#trrange').max=frames.length-1;$('#trrange').value=sel;
+ trShow('review');trRevMsg();
+}
+function trRevMsg(){const R=TR.rev;const f=R.frames[TR.sel];
+ const where=R.det>=0?(TR.sel===R.det?'This is the frame the app picked.':`${TR.sel>R.det?'+':''}${((f.t-R.frames[R.det].t)).toFixed(3)} s from the app’s pick.`):'Step to the frame where the athlete first touches the line.';
+ trMsg((R.kind==='detected'?'Crossing found. ':'Your marked crossing. ')+where+` Frame ${TR.sel+1} of ${R.frames.length}.`);$('#trneg').style.display=R.kind==='detected'?'':'none'}
+$('#trrange').oninput=e=>{TR.sel=+e.target.value;trRevMsg()};
+$('#trprev').onclick=()=>{if(TR.sel>0){TR.sel--;$('#trrange').value=TR.sel;trRevMsg()}};
+$('#trnext').onclick=()=>{if(TR.sel<TR.rev.frames.length-1){TR.sel++;$('#trrange').value=TR.sel;trRevMsg()}};
+async function trSaveExample(label){
+ const R=TR.rev,p=curProf();if(!p)return;
+ const lo=Math.max(0,TR.sel-8),hi=Math.min(R.frames.length-1,TR.sel+4),frames=[];
+ for(let i=lo;i<=hi;i++)frames.push(canonFrame(R.frames[i].c,TR.L,TR.W,TR.H));
+ const th=document.createElement('canvas');th.width=240;th.height=Math.round(240*TR.H/TR.W);const tg=th.getContext('2d');tg.drawImage(R.frames[TR.sel].c,0,0,th.width,th.height);
+ tg.strokeStyle=label==='negative'?'#ff6b6b':'#2ee66b';tg.lineWidth=2;tg.beginPath();tg.moveTo(TR.line[0]*th.width,TR.line[1]*th.height);tg.lineTo(TR.line[2]*th.width,TR.line[3]*th.height);tg.stroke();
+ const ex={id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),pid:p.id,label,excluded:false,file:R.file?R.file.name:'',mediaTime:R.frames[TR.sel].t,
+  created:Date.now(),frames,labelIdx:TR.sel-lo,detIdx:R.det>=0?R.det-lo:null,line:TR.line,side:TR.side,thumb:th.toDataURL('image/jpeg',0.7),settings:{det:S.det,longBody:S.longBody,longLen:S.longLen,skinOnly:S.skinOnly}};
+ await idb.set('ex:'+p.id+':'+ex.id,ex);const l=await exList(p.id);l.push(metaOf(ex));await setExList(p.id,l);
+}
+function trAfterReview(){TR.refract=(TR.rev.frames[TR.rev.frames.length-1]||{t:0}).t+0.3;TR.needClear=true;TR.clearN=0;TR.rev=null;TR.counts.reviewed++;trStat();
+ if(tv.ended||(tv.duration&&tv.currentTime>=tv.duration-0.05)){trNextVideo(false);return}trPlay()}
+$('#trsave').onclick=async()=>{const R=TR.rev;const label=R.kind==='missed'?'missed':(TR.sel===R.det?'confirmed':'adjusted');await trSaveExample(label);if(label==='missed')TR.counts.missed++;TR.counts.saved++;trAfterReview()};
+$('#trneg').onclick=async()=>{TR.sel=TR.rev.det>=0?TR.rev.det:TR.sel;await trSaveExample('negative');TR.counts.neg++;trAfterReview()};
+$('#trskipx').onclick=()=>{TR.counts.skipped++;trAfterReview()};
+tv.addEventListener('ended',()=>{if(!TR.active||TR.mode!=='play')return;if(TR.pending){trReview();return}trNextVideo(false)});
+async function trNextVideo(skipped){
+ tv.pause();const f=TR.files[TR.idx],p=curProf();
+ if(f&&p&&!skipped){TR.done.add(f.name+'|'+f.size);try{await idb.set('done:'+p.id,[...TR.done])}catch(e){}}
+ TR.idx++;
+ if(TR.idx>=TR.files.length){trFinish(true);return}
+ await trLoad(TR.idx);trStat();trPlay();
+}
+function trFinish(all){
+ tv.pause();const c=TR.counts;
+ if(TR.mode==='pick'){closeTraining();return}
+ trShow('end');$('#trsum').innerHTML=`<p style="font-size:18px;font-weight:700">${all?'All videos reviewed.':'Session ended.'}</p><p>${pl(c.reviewed,'crossing','crossings')} reviewed: ${c.saved} saved (${c.missed} marked by you), ${c.neg} not a crossing, ${c.skipped} skipped. Everything you saved is in the Library.</p><div class="row"><button class="pri" id="trdone">Done</button><button id="trtolib">Open Library</button></div>`;
+ $('#trdone').onclick=closeTraining;$('#trtolib').onclick=()=>{closeTraining();openLibrary()};
+}
+function closeTraining(){TR.active=false;tv.pause();if(TR.url){URL.revokeObjectURL(TR.url);TR.url=null}tv.removeAttribute('src');$('#train').classList.remove('open');$('#trgo').textContent='Start Session';}
+
+/* ---------------- library ---------------- */
+const LIB={filter:'all',select:false,sel:new Set(),list:[],cur:null,delArm:0};
+async function openLibrary(){const p=curProf();if(!p)return;closePanels();LIB.select=false;LIB.sel.clear();LIB.list=await exList(p.id);$('#libtitle').textContent='Library · '+p.name;$('#lib').classList.add('open');renderLib()}
+$('#rlib').onclick=openLibrary;
+$('#libclose').onclick=()=>$('#lib').classList.remove('open');
+function renderLib(){
+ const l=LIB.list,cnt=k=>l.filter(x=>k==='excluded'?x.excluded:(!x.excluded&&x.label===k)).length;
+ $('#libsum').textContent=l.length?`${l.length} examples · ${cnt('confirmed')} correct · ${cnt('adjusted')} adjusted · ${cnt('missed')} marked · ${cnt('negative')} not crossings · ${cnt('excluded')} excluded`:'No examples yet. Use Train… to add some.';
+ const chips=[['all','All'],['confirmed','✓ Correct'],['adjusted','Adjusted'],['missed','Marked'],['negative','Not a crossing'],['excluded','Excluded']];
+ $('#libchips').innerHTML=chips.map(([k,t])=>`<button data-f="${k}" class="${LIB.filter===k?'on':''}">${t}</button>`).join('');
+ $$('#libchips button').forEach(b=>b.onclick=()=>{LIB.filter=b.dataset.f;renderLib()});
+ const show=l.filter(x=>LIB.filter==='all'||(LIB.filter==='excluded'?x.excluded:(!x.excluded&&x.label===LIB.filter))).slice().reverse();
+ $('#libgrid').innerHTML=show.map(x=>`<div class="lcard${x.excluded?' ex':''}" data-id="${esc(x.id)}"><img src="${x.thumb||''}" alt=""><span class="lb c-${x.label}">${LABELS[x.label]||x.label}${x.excluded?' · excluded':''}</span>${LIB.select?`<input type="checkbox" class="ck" data-ck="${esc(x.id)}" ${LIB.sel.has(x.id)?'checked':''} aria-label="Select">`:''}<div class="fn">${esc(x.file||'')}</div></div>`).join('');
+ $$('#libgrid .lcard').forEach(c=>c.onclick=e=>{const id=c.dataset.id;if(LIB.select){if(LIB.sel.has(id))LIB.sel.delete(id);else LIB.sel.add(id);renderLib();return}openExample(id)});
+ $('#libsel').textContent=LIB.select?'Done Selecting':'Select';
+ const db=$('#libdel');db.style.display=LIB.select?'':'none';db.textContent=LIB.delArm&&Date.now()-LIB.delArm<3000?`Tap Again to Delete ${LIB.sel.size}`:`Delete${LIB.sel.size?' '+LIB.sel.size:''}`;db.disabled=!LIB.sel.size;
+}
+$('#libsel').onclick=()=>{LIB.select=!LIB.select;LIB.sel.clear();LIB.delArm=0;renderLib()};
+$('#libdel').onclick=async()=>{if(!LIB.sel.size)return;if(!(LIB.delArm&&Date.now()-LIB.delArm<3000)){LIB.delArm=Date.now();renderLib();setTimeout(()=>{if(LIB.delArm&&Date.now()-LIB.delArm>=3000){LIB.delArm=0;renderLib()}},3100);return}
+ const p=curProf();LIB.delArm=0;for(const id of LIB.sel)await idb.del('ex:'+p.id+':'+id);LIB.list=LIB.list.filter(x=>!LIB.sel.has(x.id));await setExList(p.id,LIB.list);LIB.sel.clear();renderLib()};
+async function openExample(id){
+ const p=curProf(),ex=await idb.get('ex:'+p.id+':'+id);if(!ex)return;LIB.cur=ex;
+ $('#lvtitle').textContent=LABELS[ex.label]||ex.label;$('#lvimg').src=ex.thumb||'';
+ $('#lvinfo').innerHTML=`<span class="c-${ex.label}">${LABELS[ex.label]}</span> · ${esc(ex.file||'live')} · at ${(+ex.mediaTime||0).toFixed(2)} s${ex.excluded?' · <b>excluded</b>':''}`;
+ $('#lvstrip').innerHTML=ex.frames.map((u,i)=>`<img src="${u}" class="${i===ex.labelIdx?'sel':''}" alt="">`).join('');
+ $('#lvex').textContent=ex.excluded?'Include':'Exclude';
+ $('#libview').classList.add('open');
+ const s0=$('#lvstrip .sel');if(s0)s0.scrollIntoView({inline:'center',block:'nearest'});
+}
+$('#lvclose').onclick=()=>$('#libview').classList.remove('open');
+$('#lvex').onclick=async()=>{const ex=LIB.cur,p=curProf();ex.excluded=!ex.excluded;await idb.set('ex:'+p.id+':'+ex.id,ex);const m=LIB.list.find(x=>x.id===ex.id);if(m)m.excluded=ex.excluded;await setExList(p.id,LIB.list);$('#libview').classList.remove('open');renderLib()};
+let lvArm=0;
+$('#lvdel').onclick=async()=>{const b=$('#lvdel');if(!(lvArm&&Date.now()-lvArm<3000)){lvArm=Date.now();b.textContent='Tap Again to Delete';setTimeout(()=>{if(lvArm&&Date.now()-lvArm>=3000){lvArm=0;b.textContent='Delete'}},3100);return}
+ lvArm=0;b.textContent='Delete';const ex=LIB.cur,p=curProf();await idb.del('ex:'+p.id+':'+ex.id);LIB.list=LIB.list.filter(x=>x.id!==ex.id);await setExList(p.id,LIB.list);$('#libview').classList.remove('open');renderLib()};
+renderProfiles();
 
 /* ---------- boot ---------- */
 buildSamples();renderSettings();renderLog();paintSwatch();setState('idle','Tap Start Camera');loadBlobs();
