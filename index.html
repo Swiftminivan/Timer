@@ -26,6 +26,8 @@ button.on{background:#333;border-color:var(--acc)}
 header{display:flex;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap}
 header h1{font-size:17px;margin:0 auto 0 4px;font-weight:700}
 header button{padding:0 12px;font-size:15px}
+#pchip{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plearn.on{background:#123d22;border-color:var(--go);color:var(--go);font-weight:700}
 #stage{position:relative;overflow:hidden;background:#050505}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -54,7 +56,8 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.22<span id="profname"></span></small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.24</small></h1>
+  <button id="pchip" aria-haspopup="dialog">Standard ▾</button><button id="plearn" aria-pressed="false">Learn</button>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -95,6 +98,9 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 .snd{border:1px solid #2a2a2a;border-radius:12px;padding:10px 12px;margin:10px 0}
 .snd small{color:var(--dim)}
 #loglist{list-style:none;margin:8px 0;padding:0}
+#proflist label{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid #222;font-size:17px}
+#proflist input{width:22px;height:22px;accent-color:var(--acc)}
+#proflist small{color:var(--dim);margin-left:auto;font-size:13px}
 #loglist li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #222}
 #loglist .t{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;width:4.2em}
 #loglist .best .t{color:var(--acc)}
@@ -113,6 +119,17 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 #cliprange{width:100%;height:44px}
 </style>
 
+<section class="sheet" id="p-prof">
+  <h2>Profile <button data-close aria-label="Close" class="x">✕</button></h2>
+  <div id="proflist"></div>
+  <label class="f"><span>Learn from these runs<small>Every finish is saved to this profile’s library. Fix or remove any of them later.</small></span><input type="checkbox" id="plearnchk"></label>
+  <div class="row"><button id="pnew">New Profile</button><button id="pren">Rename</button><button id="plib">Open Library</button></div>
+  <h3>Learning</h3>
+  <p id="pmodel" style="margin:4px 0 8px"></p>
+  <div class="row"><button class="pri" id="ptrain">Train Now</button></div>
+  <label class="f"><span>Use trained model<small>Off: this profile times with the standard rules, so you can compare</small></span><input type="checkbox" id="pusemodel"></label>
+  <p id="pmsg" style="color:var(--acc)"></p>
+</section>
 <section class="sheet" id="p-cam">
   <h2>Camera and sound <button data-close aria-label="Close" class="x">✕</button></h2>
   <p>Open this page in Safari, turn off silent mode, and allow the camera when asked. The microphone is only used when you record your own sounds or run Mic Check.</p>
@@ -132,7 +149,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 <section class="sheet" id="p-set">
   <h2>Settings <button data-close aria-label="Close" class="x">✕</button></h2>
   <h3 style="margin-top:4px">Recognition</h3>
-  <p>A profile collects training examples for one place and situation, like “Underwaters.” In this version, detection still uses the settings below. Learning from your examples comes in the next version.</p>
+  <p>A profile collects training examples for one place and situation, like “Underwaters.” Once a profile is trained (Train Now in the profile menu), its model decides what counts as a crossing. Standard and untrained profiles use the settings below.</p>
   <label class="f"><span>Profile</span><select id="rprof"></select></label>
   <div class="row"><button id="rtrain">Train…</button><button id="rlib">Library</button><button id="rmore">More ▾</button></div>
   <div class="row" id="rmorerow" style="display:none"><button id="rnew">New Profile</button><button id="rren">Rename</button><button id="rdelp">Delete Profile</button><button id="rexp">Export</button><button id="rimp">Import</button></div>
@@ -154,7 +171,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <label class="f">Look for a long body<input type="checkbox" id="lb-on"></label>
   <label class="f"><span>Required length<small>How much of the shaded zone the shape must reach into</small></span><select id="lb-len"><option value="0.25">Short</option><option value="0.45">Medium</option><option value="0.7">Long</option></select></label>
   <label class="f"><span>Skin-colored only<small>The long shape must be skin-toned, from pale to very dark brown. Water, lane lines, caps and suits don’t count.</small></span><input type="checkbox" id="lb-dark"></label>
-  <div class="kv"><span>Line covered now</span><b id="occl">–</b><span>Approach side covered now</span><b id="occp">–</b><span>Body length now</span><b id="lbnow">–</b></div>
+  <div class="kv"><span>Line covered now</span><b id="occl">–</b><span>Approach side covered now</span><b id="occp">–</b><span>Body length now</span><b id="lbnow">–</b><span>Trained model now</span><b id="mlnow">–</b></div>
 </div>
   <h3>Sounds (Auto mode)</h3>
   <label class="f">"Take your mark"<select id="markSrc"><option value="system">Built-in voice</option><option value="custom">My recording</option><option value="none">None</option></select></label>
@@ -218,7 +235,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 .chips button{min-height:36px;padding:0 12px;font-size:14px;border-radius:18px}
 .chips button.on{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700}
 .strip{display:flex;gap:4px;overflow-x:auto;padding:6px 0}
-.strip img{height:64px;border:2px solid transparent;border-radius:4px}
+.strip img{height:64px;flex:none;border:2px solid transparent;border-radius:4px}
 .strip img.sel{border-color:var(--go)}
 .c-confirmed{color:#2ee66b}.c-adjusted{color:#ffd60a}.c-negative{color:#ff6b6b}.c-missed{color:#3fa9ff}
 </style>
@@ -246,8 +263,9 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   </div>
 </div>
 <div class="full" id="lib" role="dialog" aria-label="Library">
-  <div class="fhead"><h2 id="libtitle">Library</h2><button id="libsel">Select</button><button id="libdel" style="display:none">Delete</button><button id="libclose" class="x" aria-label="Close" style="font-size:20px;min-width:44px;padding:0">✕</button></div>
+  <div class="fhead"><h2 id="libtitle">Library</h2><button id="libtrain">Train Now</button><button id="libsel">Select</button><button id="libdel" style="display:none">Delete</button><button id="libclose" class="x" aria-label="Close" style="font-size:20px;min-width:44px;padding:0">✕</button></div>
   <div class="fbody">
+    <div id="libmodel" style="color:var(--acc);font-size:15px;margin-bottom:6px"></div>
     <div id="libsum" style="color:#c8c8c2;font-size:15px;margin-bottom:6px"></div>
     <div class="chips" id="libchips"></div>
     <div class="lgrid" id="libgrid"></div>
@@ -256,8 +274,11 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 <div class="full" id="libview" role="dialog" aria-label="Example" style="z-index:9">
   <div class="fhead"><h2 id="lvtitle">Example</h2><button id="lvclose" class="x" aria-label="Close" style="font-size:20px;min-width:44px;padding:0">✕</button></div>
   <div class="fbody">
-    <img id="lvimg" alt="Labeled frame" style="width:100%;max-height:45vh;object-fit:contain;background:#111;border-radius:8px">
+    <canvas id="lvimg" style="display:block;width:100%;max-height:42vh;object-fit:contain;background:#111;border-radius:8px"></canvas>
     <p id="lvinfo" style="margin:8px 0"></p>
+    <input type="range" id="lvrange" min="0" max="0" value="0" aria-label="Frame" style="width:100%;height:44px">
+    <div class="row" style="justify-content:center"><button id="lvprev">◀ Prev</button><button class="pri" id="lvuse">Use This Frame</button><button id="lvnext">Next ▶</button></div>
+    <div class="row" style="justify-content:center"><button id="lvok">✓ Correct</button><button id="lvneg">Not a Crossing</button></div>
     <div style="font-size:14px;color:#c8c8c2">What the app learns from (the area around your line, turned so the athlete always travels left to right):</div>
     <div class="strip" id="lvstrip"></div>
     <div class="row"><button id="lvex">Exclude</button><button id="lvdel">Delete</button></div>
@@ -271,6 +292,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <div id="cliplab"></div>
   <input type="range" id="cliprange" min="0" max="0" value="0" aria-label="Frame">
   <div class="row" style="justify-content:center"><button id="clipprev">◀ Prev</button><button class="pri" id="clipuse">Use This Frame</button><button id="clipnext">Next ▶</button></div>
+  <div class="row" style="justify-content:center"><button id="clipneg">Not a Crossing</button></div>
 </div>
 
 <script>
@@ -550,7 +572,7 @@ function sayMark(){
 }
 /* ---------- line geometry + detection ---------- */
 let L=null;
-function buildSamples(){L=makeL(S.line,S.side,W,H)}
+function buildSamples(){L=makeL(S.line,S.side,W,H);if(typeof mlBg!=='undefined')mlBg=null}
 function makeL(line,side,W,H){
  if(!line)return null;
  const ax=line[0]*W,ay=line[1]*H,bx=line[2]*W,by=line[3]*H,len=Math.hypot(bx-ax,by-ay);if(len<8)return null;
@@ -615,6 +637,7 @@ function frame(now,meta){
  if(L){const d=px.getImageData(0,0,W,H).data;
   occL=zone(d,L.li,L.bgL,!L.readyL);L.readyL=true;occP=zone(d,L.pi,L.bgP,!L.readyP);L.readyP=true;
   if(S.longBody&&S.det!=='cap')L.Z.reach=bodyReach(d);else L.Z.reach=0;
+  modelP=MODEL?mlLive():0;
   if(st==='run')detect(t,thisRi)}
  if(pendingClip&&fc>=pendingClip.after){const p0=pendingClip;pendingClip=null;buildClip(p0)}
 }
@@ -625,6 +648,14 @@ function startLoop(){
 }
 function detect(t,thisRi){
  const el=(t-startPerf)/1000;
+ if(det.needClear){const busy=MODEL?modelP>=0.5:occL>=S.minRun;if(!busy){if(++det.clearN>=3)det.needClear=false}else det.clearN=0;det.prevFrame=t;return}
+ if(MODEL){
+  if(el<S.minT){det.cnt=0;det.prevFrame=t;return}
+  if(modelP>=0.5){if(det.cnt===0){det.first=t;det.prev=det.prevFrame||t;det.firstRi=thisRi;det.maxp=modelP}det.cnt++;det.maxp=Math.max(det.maxp,modelP);
+   if(det.cnt>=2){finish(det.first-(det.first-det.prev)/2-S.cam,det.maxp<0.8);return}}
+  else det.cnt=0;
+  det.prevFrame=t;return;
+ }
  if(occP>=S.minRun)det.lastPre=t;
  if(el<S.minT){det.cnt=0;det.prevFrame=t;return}
  if(occL>=S.minRun){
@@ -664,12 +695,12 @@ async function startSeq(){
  const dl=S.delayMode==='fixed'?S.delayFixed:Math.round((lo+Math.random()*(hi-lo))*10)/10;
  seqTimer=setTimeout(()=>{if(my!==seqId||st!=='mark')return;go(startTone()+spkMs())},dl*1000);
 }
-function go(t){stopPicking();startPerf=t;det.cnt=0;det.lastPre=-1e9;det.prevFrame=0;setState('run','')}
+function go(t){stopPicking();startPerf=t;det.cnt=0;det.needClear=false;det.lastPre=-1e9;det.prevFrame=0;setState('run','')}
 function afterResult(){
  if(S.mode==='auto'&&autoOn)seqTimer=setTimeout(waitNext,S.autoShow*1000);
  else if(S.manualClear>0)seqTimer=setTimeout(ready,S.manualClear*1000);
 }
-function finish(tf){
+function finish(tf,check){
  const sec=Math.max(0,(tf-startPerf)/1000),id=Date.now(),day=new Date().toDateString();
  pendingClip={id,firstT:det.first,start:startPerf,cam:S.cam,line:S.line.slice(),after:fc+AFTER};
  LASTSEC={id,sec};
@@ -678,10 +709,10 @@ function finish(tf){
  const fcv=$('#fin');fcv.width=W;fcv.height=H;const fx=fcv.getContext('2d');fx.fillStyle='#111';fx.fillRect(0,0,W,H);
  if(S.hist){
   const todays=LOG.filter(r=>r.day===day).map(r=>r.sec),best=!todays.length||sec<Math.min(...todays);
-  LOG.unshift({id,day,sec:+sec.toFixed(3),at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),det:S.det});
+  LOG.unshift({id,day,sec:+sec.toFixed(3),at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),det:S.det,check:!!check});
   saveLog();renderLog();
-  setState('result',best?'Best today!':'Best today '+Math.min(...todays).toFixed(2));
- }else setState('result','');
+  setState('result',(best?'Best today!':'Best today '+Math.min(...todays).toFixed(2))+(check?' · Check this one':''));
+ }else setState('result',check?'Check this one':'');
  if(S.announce)speakTime(sec);
  afterResult();
 }
@@ -691,18 +722,44 @@ function drawFin(src,line,sec){
  $('#fincap').textContent='The frame that stopped the clock. Tap to check or adjust.';
 }
 function buildClip(p0){
- const list=[];
+ const list=[],lp=curProf(),learn=!!(lp&&lp.learn);
  for(let k=0;k<RING;k++){const i=(ri+k)%RING;if(!ringT[i])continue;const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(ring[i],0,0);list.push({c,t:ringT[i]})}
  let trig=list.findIndex(f=>f.t===p0.firstT);if(trig<0)trig=0;
+ const exInfo=learn&&L?liveSave(lp,list,trig,p0):null;
  if(list[trig]&&LASTSEC&&LASTSEC.id===p0.id&&st==='result')drawFin(list[trig].c,p0.line);
  const sec0=LASTSEC&&LASTSEC.id===p0.id?LASTSEC.sec:0;
- const clip={frames:[],trig,line:p0.line,start:p0.start,cam:p0.cam,sec:sec0,orig:{trig,sec:sec0},ready:false};
+ const clip={frames:[],trig,line:p0.line,start:p0.start,cam:p0.cam,sec:sec0,orig:{trig,sec:sec0},ready:false,ex:exInfo};
  if(!S.hist)CLIPS.clear();
  CLIPS.set(p0.id,clip);if(CLIPS.size>15)CLIPS.delete(CLIPS.keys().next().value);
  let j=0;
  const step=()=>{for(let n=0;n<8&&j<list.length;n++,j++)clip.frames.push({u:list[j].c.toDataURL('image/jpeg',0.72),t:list[j].t});
   if(j<list.length)setTimeout(step,0);else{clip.ready=true;LAST=p0.id;renderLog();renderControls()}};
  step();
+}
+
+/* save a live finish to the active profile's library (frames around the finish, full + same-view) */
+function liveSave(p,list,trig,p0){
+ const lo=Math.max(0,trig-24),hi=Math.min(list.length-1,trig+8),Lx=L,line=p0.line.slice(),side=S.side;
+ const info={pid:p.id,id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),lo,hi,prom:null};
+ const full=[],can=[];for(let i=lo;i<=hi;i++){full.push(list[i].c.toDataURL('image/jpeg',0.6));can.push(canonFrame(list[i].c,Lx,W,H))}
+ const ex={id:info.id,pid:p.id,label:'confirmed',source:'live',mode:S.mode,checked:S.mode==='manual',excluded:false,
+  file:'Live '+new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),mediaTime:(p0.firstT-p0.start)/1000,created:Date.now(),
+  frames:can,full,labelIdx:trig-lo,detIdx:trig-lo,line,side,thumb:null,settings:{det:S.det,longBody:S.longBody,longLen:S.longLen,skinOnly:S.skinOnly}};
+ ex.thumb=makeThumb(list[trig].c,line,'confirmed');
+ info.prom=(async()=>{await idb.set('ex:'+p.id+':'+ex.id,ex);const l=await exList(p.id);l.push(metaOf(ex));await setExList(p.id,l)})();
+ return info;
+}
+function makeThumb(src,line,label){const th=document.createElement('canvas');th.width=240;th.height=Math.round(240*(src.height||H)/(src.width||W));const g=th.getContext('2d');g.drawImage(src,0,0,th.width,th.height);
+ g.strokeStyle=label==='negative'?'#ff6b6b':'#2ee66b';g.lineWidth=2;g.beginPath();g.moveTo(line[0]*th.width,line[1]*th.height);g.lineTo(line[2]*th.width,line[3]*th.height);g.stroke();return th.toDataURL('image/jpeg',0.7)}
+/* update a saved example: label and/or which frame is the finish */
+async function updateEx(pid,id,ch){
+ const ex=await idb.get('ex:'+pid+':'+id);if(!ex)return null;Object.assign(ex,ch);
+ if('labelIdx' in ch||'label' in ch){const src=ex.full&&ex.full[ex.labelIdx];if(src){const im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});if(im){const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);ex.thumb=makeThumb(c,ex.line,ex.label)}}}
+ await idb.set('ex:'+pid+':'+id,ex);const l=await exList(pid),m=l.find(x=>x.id===id);if(m)Object.assign(m,metaOf(ex));await setExList(pid,l);return ex;
+}
+async function liveUpdate(clip,label,clipIdx){
+ const x=clip&&clip.ex;if(!x)return;await x.prom;
+ const idx=Math.min(x.hi,Math.max(x.lo,clipIdx))-x.lo;await updateEx(x.pid,x.id,{label,labelIdx:idx,checked:true});
 }
 
 /* ---------- display tick ---------- */
@@ -718,7 +775,7 @@ function tick(){
  }
  drawOverlay();if(TR.active)trDraw();
  if($('#p-cam').classList.contains('open'))updateCheck();
- if($('#p-set').classList.contains('open')){drawDirPrev();$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line';$('#lbnow').textContent=!S.longBody?'off':L?Math.round(L.Z.reach*100)+'% (needs '+Math.round(S.longLen*100)+'%)':'no line'}
+ if($('#p-set').classList.contains('open')){drawDirPrev();$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line';$('#mlnow').textContent=MODEL?Math.round(modelP*100)+'% sure something is at the line':'no trained model';$('#lbnow').textContent=!S.longBody?'off':L?Math.round(L.Z.reach*100)+'% (needs '+Math.round(S.longLen*100)+'%)':'no line'}
  requestAnimationFrame(tick);
 }
 
@@ -859,7 +916,7 @@ $('#pickcap').onclick=async()=>{if(!stream&&!await initMedia())return;closePanel
 /* ---------- history + finish frames ---------- */
 function renderLog(){
  const day=new Date().toDateString(),today=LOG.filter(r=>r.day===day),best=today.length?Math.min(...today.map(r=>r.sec)):null;
- $('#loglist').innerHTML=!S.hist?'<li class="m">History is off (Settings › Keep history).</li>':today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}${SEL.has(r.id)?' picked':''}"><label class="sel"><input type="checkbox" data-sel="${r.id}" aria-label="Select ${r.sec.toFixed(2)}" ${SEL.has(r.id)?'checked':''}></label><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at}${r.adj?' · adjusted':''}</span>${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Frame</button>`:''}</li>`).join(''):'<li class="m">No times yet today.</li>';
+ $('#loglist').innerHTML=!S.hist?'<li class="m">History is off (Settings › Keep history).</li>':today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}${SEL.has(r.id)?' picked':''}"><label class="sel"><input type="checkbox" data-sel="${r.id}" aria-label="Select ${r.sec.toFixed(2)}" ${SEL.has(r.id)?'checked':''}></label><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at}${r.adj?' · adjusted':''}${r.check&&!r.adj?' · check':''}</span>${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Frame</button>`:''}</li>`).join(''):'<li class="m">No times yet today.</li>';
  $$('[data-clip]').forEach(b=>b.onclick=()=>openClip(+b.dataset.clip));
  $$('[data-sel]').forEach(c=>c.onchange=()=>{const id=+c.dataset.sel;if(c.checked)SEL.add(id);else SEL.delete(id);c.closest('li').classList.toggle('picked',c.checked);clrArm=0;selLabel()});
  selLabel();
@@ -896,10 +953,19 @@ $('#clipnext').onclick=()=>{if(ci<CL.frames.length-1){ci++;showClip()}};
 function frameSec(i){const f=CL.frames[i],pv=CL.frames[i-1];if(i===CL.orig.trig)return CL.orig.sec;const half=pv?(f.t-pv.t)/2:0;return Math.max(0,(f.t-half-CL.cam-CL.start)/1000)}
 function applyFrame(i,adj){
  const sec=frameSec(i);CL.trig=i;CL.sec=sec;
+ if(CL.ex)liveUpdate(CL,adj?'adjusted':'confirmed',i);
  const r=LOG.find(x=>x.id===CLID);if(r){r.sec=+sec.toFixed(3);r.adj=adj;saveLog();renderLog()}
  if(LASTSEC&&LASTSEC.id===CLID){LASTSEC.sec=sec;if(st==='result')$('#time').textContent=sec.toFixed(2)}
 }
 $('#clipuse').onclick=()=>{applyFrame(ci,ci!==CL.orig.trig);$('#clip').classList.remove('open');refreshFin();if(st==='result')afterResult()};
+$('#clipneg').onclick=()=>{
+ const id=CLID,c=CL,isCur=LASTSEC&&LASTSEC.id===id&&(st==='result'||st==='wait');
+ if(c&&c.ex)liveUpdate(c,'negative',c.orig.trig);
+ LOG=LOG.filter(r=>r.id!==id);saveLog();renderLog();CLIPS.delete(id);if(LAST===id)LAST=null;
+ $('#clip').classList.remove('open');
+ if(isCur){cancelAll();$('#finbox').classList.remove('show');LASTSEC=null;det.cnt=0;det.needClear=true;det.clearN=0;setState('run','Not a crossing. Still timing…')}
+ else renderControls();
+};
 $('#clipreset').onclick=()=>{ci=CL.orig.trig;applyFrame(ci,false);showClip()};
 function refreshFin(){
  if(!(CL&&LASTSEC&&LASTSEC.id===CLID&&st==='result'))return;
@@ -921,22 +987,41 @@ function renderProfiles(){
  const sel=$('#rprof');sel.innerHTML='<option value="standard">Standard</option>'+PROFILES.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
  sel.value=S.profile;const p=curProf();
  $('#rtrain').disabled=false;$('#rlib').disabled=!p;$('#rren').disabled=!p;$('#rdelp').disabled=!p;$('#rexp').disabled=!p;
- $('#profname').textContent=p?' · '+p.name:'';
+ $('#pchip').textContent=(p?p.name:'Standard')+(p&&p.trained&&p.useModel!==false?' ★':'')+' ▾';
+ const on=!!(p&&p.learn);$('#plearn').classList.toggle('on',on);$('#plearn').textContent=on?'● Learning':'Learn';$('#plearn').setAttribute('aria-pressed',on);
+ $('#proflist').innerHTML=[{id:'standard',name:'Standard',note:'never changes'}].concat(PROFILES.map(x=>({id:x.id,name:x.name,note:[x.learn?'learning':'',x.trained&&x.useModel!==false?'trained':''].filter(Boolean).join(' · ')}))).map(x=>`<label><input type="radio" name="prof" value="${esc(x.id)}" ${x.id===S.profile?'checked':''}>${esc(x.name)}<small>${x.note}</small></label>`).join('');
+ $$('#proflist input').forEach(r=>r.onchange=()=>{S.profile=r.value;save();renderProfiles();loadModel();$('#pmsg').textContent=''});
+ $('#plearnchk').checked=on;$('#pren').disabled=!p;$('#plib').disabled=!p;
+ $('#ptrain').disabled=!p;$('#pusemodel').disabled=!(p&&p.trained);$('#pusemodel').checked=!!(p&&p.trained&&p.useModel!==false);
+ $('#pmodel').textContent=!p?'Standard uses fixed rules and never learns.':p.trained?reportText(p.trained)+(p.useModel===false?' (Model is off.)':''):'Not trained yet. Add examples (Learn, or Train… with videos), then press Train Now.';
 }
+function setLearn(on){
+ let p=curProf();
+ if(on&&!p){p=newProfile(true);const m=`Created "${p.name}" with learning on. Standard never changes. Rename it from the profile menu.`;hint(m);$('#pmsg').textContent=m;setTimeout(()=>{if($('#hint').textContent===m)hint('')},5000);renderProfiles();return}
+ if(!p)return;p.learn=!!on;saveProfiles();renderProfiles();
+}
+$('#pchip').onclick=()=>{const was=$('#p-prof').classList.contains('open');closePanels();if(!was){renderProfiles();openPanel('prof')}};
+$('#plearn').onclick=()=>{const p=curProf();setLearn(!(p&&p.learn))};
+$('#plearnchk').onchange=e=>setLearn(e.target.checked);
+$('#pnew').onclick=()=>{const p=newProfile(false);$('#pmsg').textContent=`Created "${p.name}". Tap Rename to name it.`};
+$('#pren').onclick=()=>{const p=curProf();if(!p)return;const n=(prompt('Name this profile',p.name)||'').trim();if(n){p.name=n;saveProfiles();renderProfiles()}};
+$('#plib').onclick=()=>openLibrary();
 function rmsg(t){$('#rmsg').textContent=t}
-$('#rprof').onchange=e=>{S.profile=e.target.value;save();renderProfiles();rmsg('')};
+$('#rprof').onchange=e=>{S.profile=e.target.value;save();renderProfiles();loadModel();rmsg('')};
 $('#rmore').onclick=()=>{const r=$('#rmorerow');r.style.display=r.style.display==='none'?'flex':'none'};
-function newProfile(){const name=(prompt('Name for the new profile (for example "Underwaters")','')||'').trim();if(!name)return null;
- const p={id:'p'+Date.now().toString(36),name,created:Date.now()};PROFILES.push(p);saveProfiles();S.profile=p.id;save();renderProfiles();rmsg(`Created "${name}".`);return p}
-$('#rnew').onclick=newProfile;
+function nextName(){let n=1;while(PROFILES.some(p=>p.name==='Profile '+n))n++;return 'Profile '+n}
+function newProfile(learn){const name=nextName();MODEL=null;
+ const p={id:'p'+Date.now().toString(36),name,created:Date.now(),learn:!!learn};PROFILES.push(p);saveProfiles();S.profile=p.id;save();renderProfiles();rmsg(`Created "${name}". Rename it anytime.`);return p}
+$('#rnew').onclick=()=>newProfile(false);
 $('#rren').onclick=()=>{const p=curProf();if(!p)return;const n=(prompt('New name',p.name)||'').trim();if(n){p.name=n;saveProfiles();renderProfiles()}};
 $('#rdelp').onclick=async()=>{const p=curProf();if(!p)return;const l=await exList(p.id);
  if(!confirm(`Delete the profile "${p.name}" and its ${l.length} examples? This can’t be undone. (Export it first if you want a backup.)`))return;
- for(const m of l)await idb.del('ex:'+p.id+':'+m.id);await idb.del('exlist:'+p.id);await idb.del('done:'+p.id);
- PROFILES=PROFILES.filter(x=>x.id!==p.id);saveProfiles();S.profile='standard';save();renderProfiles();rmsg(`Deleted "${p.name}".`)};
+ for(const m of l)await idb.del('ex:'+p.id+':'+m.id);await idb.del('exlist:'+p.id);await idb.del('done:'+p.id);await idb.del('model:'+p.id);
+ PROFILES=PROFILES.filter(x=>x.id!==p.id);saveProfiles();S.profile='standard';save();renderProfiles();loadModel();rmsg(`Deleted "${p.name}".`)};
 $('#rexp').onclick=async()=>{const p=curProf();if(!p)return;rmsg('Preparing export…');
  const l=await exList(p.id),ex=[];for(const m of l){const e=await idb.get('ex:'+p.id+':'+m.id);if(e)ex.push(e)}
- const blob=new Blob([JSON.stringify({app:'Line Timer',kind:'recognition-profile',version:1,profile:{name:p.name,created:p.created},examples:ex})],{type:'application/json'});
+ const mdl=await idb.get('model:'+p.id);
+ const blob=new Blob([JSON.stringify({app:'Line Timer',kind:'recognition-profile',version:1,profile:{name:p.name,created:p.created},examples:ex,model:mdl||null})],{type:'application/json'});
  const fn=p.name.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'_profile.json';
  try{const f=new File([blob],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});rmsg(`Exported ${ex.length} examples.`);return}}catch(e){if(e&&e.name==='AbortError'){rmsg('');return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);rmsg(`Exported ${ex.length} examples.`)};
@@ -946,9 +1031,10 @@ $('#rimpfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;rmsg('I
   let name=d.profile&&d.profile.name||'Imported';if(PROFILES.some(p=>p.name===name))name+=' (imported)';
   const p={id:'p'+Date.now().toString(36),name,created:Date.now()};const list=[];
   for(const x of d.examples){const id=x.id||('e'+Math.random().toString(36).slice(2));const ex={...x,id,pid:p.id};await idb.set('ex:'+p.id+':'+id,ex);list.push(metaOf(ex))}
-  await setExList(p.id,list);PROFILES.push(p);saveProfiles();S.profile=p.id;save();renderProfiles();rmsg(`Imported "${name}" with ${list.length} examples.`);
+  if(d.model&&d.model.m){await idb.set('model:'+p.id,d.model);p.trained=d.model.info;p.useModel=true}
+  await setExList(p.id,list);PROFILES.push(p);saveProfiles();S.profile=p.id;save();renderProfiles();loadModel();rmsg(`Imported "${name}" with ${list.length} examples.`);
  }catch(err){rmsg('That file isn’t a Line Timer profile.')}};
-const metaOf=ex=>({id:ex.id,label:ex.label,excluded:!!ex.excluded,file:ex.file||'',created:ex.created,thumb:ex.thumb});
+const metaOf=ex=>({id:ex.id,label:ex.label,excluded:!!ex.excluded,file:ex.file||'',created:ex.created,thumb:ex.thumb,source:ex.source||'video',mode:ex.mode||'',checked:!!ex.checked});
 
 /* ---- canonical "same view": rotate/flip/scale the area around the line so travel is always left→right ---- */
 function canonFrame(src,Lx,sw,sh){
@@ -978,7 +1064,7 @@ function trStat(){const c=TR.counts;$('#trstat').textContent=`Video ${Math.min(T
 function trMsg(t){$('#trmsg').textContent=t}
 async function openTraining(){
  let p=curProf();
- if(!p){if(!confirm('Training saves examples to a profile. Create a new profile now?'))return;p=newProfile();if(!p)return}
+ if(!p){if(!confirm('Training saves examples to a profile. Create a new profile now?'))return;p=newProfile(false);if(!p)return}
  closePanels();TR.active=true;TR.counts={reviewed:0,saved:0,neg:0,missed:0,skipped:0};
  $('#trtitle').textContent='Training · '+p.name;$('#trpname').textContent=p.name;$('#trpickmsg').textContent='';
  try{TR.done=new Set((await idb.get('done:'+p.id))||[])}catch(e){TR.done=new Set()}
@@ -1119,12 +1205,14 @@ $('#rlib').onclick=openLibrary;
 $('#libclose').onclick=()=>$('#lib').classList.remove('open');
 function renderLib(){
  const l=LIB.list,cnt=k=>l.filter(x=>k==='excluded'?x.excluded:(!x.excluded&&x.label===k)).length;
- $('#libsum').textContent=l.length?`${l.length} examples · ${cnt('confirmed')} correct · ${cnt('adjusted')} adjusted · ${cnt('missed')} marked · ${cnt('negative')} not crossings · ${cnt('excluded')} excluded`:'No examples yet. Use Train… to add some.';
- const chips=[['all','All'],['confirmed','✓ Correct'],['adjusted','Adjusted'],['missed','Marked'],['negative','Not a crossing'],['excluded','Excluded']];
+ $('#libmodel').textContent=curProf()?reportText(curProf().trained):'';
+ $('#libsum').textContent=l.length?`${l.length} examples${l.filter(x=>x.source==='live'&&x.mode==='auto'&&!x.checked).length?' · '+l.filter(x=>x.source==='live'&&x.mode==='auto'&&!x.checked).length+' auto, not checked':''} · ${cnt('confirmed')} correct · ${cnt('adjusted')} adjusted · ${cnt('missed')} marked · ${cnt('negative')} not a crossing · ${cnt('excluded')} excluded`:'No examples yet. Turn on Learn while timing, or use Train… with videos.';
+ const chips=[['all','All'],['auto','Auto, not checked'],['confirmed','✓ Correct'],['adjusted','Adjusted'],['missed','Marked'],['negative','Not a crossing'],['excluded','Excluded']];
  $('#libchips').innerHTML=chips.map(([k,t])=>`<button data-f="${k}" class="${LIB.filter===k?'on':''}">${t}</button>`).join('');
  $$('#libchips button').forEach(b=>b.onclick=()=>{LIB.filter=b.dataset.f;renderLib()});
- const show=l.filter(x=>LIB.filter==='all'||(LIB.filter==='excluded'?x.excluded:(!x.excluded&&x.label===LIB.filter))).slice().reverse();
- $('#libgrid').innerHTML=show.map(x=>`<div class="lcard${x.excluded?' ex':''}" data-id="${esc(x.id)}"><img src="${x.thumb||''}" alt=""><span class="lb c-${x.label}">${LABELS[x.label]||x.label}${x.excluded?' · excluded':''}</span>${LIB.select?`<input type="checkbox" class="ck" data-ck="${esc(x.id)}" ${LIB.sel.has(x.id)?'checked':''} aria-label="Select">`:''}<div class="fn">${esc(x.file||'')}</div></div>`).join('');
+ const isAuto=x=>x.source==='live'&&x.mode==='auto'&&!x.checked;
+ const show=l.filter(x=>LIB.filter==='all'||(LIB.filter==='auto'?isAuto(x):LIB.filter==='excluded'?x.excluded:(!x.excluded&&x.label===LIB.filter))).slice().reverse();
+ $('#libgrid').innerHTML=show.map(x=>`<div class="lcard${x.excluded?' ex':''}" data-id="${esc(x.id)}"><img src="${x.thumb||''}" alt=""><span class="lb c-${x.label}">${LABELS[x.label]||x.label}${isAuto(x)?' · auto':''}${x.excluded?' · excluded':''}</span>${LIB.select?`<input type="checkbox" class="ck" data-ck="${esc(x.id)}" ${LIB.sel.has(x.id)?'checked':''} aria-label="Select">`:''}<div class="fn">${esc(x.file||'')}</div></div>`).join('');
  $$('#libgrid .lcard').forEach(c=>c.onclick=e=>{const id=c.dataset.id;if(LIB.select){if(LIB.sel.has(id))LIB.sel.delete(id);else LIB.sel.add(id);renderLib();return}openExample(id)});
  $('#libsel').textContent=LIB.select?'Done Selecting':'Select';
  const db=$('#libdel');db.style.display=LIB.select?'':'none';db.textContent=LIB.delArm&&Date.now()-LIB.delArm<3000?`Tap Again to Delete ${LIB.sel.size}`:`Delete${LIB.sel.size?' '+LIB.sel.size:''}`;db.disabled=!LIB.sel.size;
@@ -1132,21 +1220,155 @@ function renderLib(){
 $('#libsel').onclick=()=>{LIB.select=!LIB.select;LIB.sel.clear();LIB.delArm=0;renderLib()};
 $('#libdel').onclick=async()=>{if(!LIB.sel.size)return;if(!(LIB.delArm&&Date.now()-LIB.delArm<3000)){LIB.delArm=Date.now();renderLib();setTimeout(()=>{if(LIB.delArm&&Date.now()-LIB.delArm>=3000){LIB.delArm=0;renderLib()}},3100);return}
  const p=curProf();LIB.delArm=0;for(const id of LIB.sel)await idb.del('ex:'+p.id+':'+id);LIB.list=LIB.list.filter(x=>!LIB.sel.has(x.id));await setExList(p.id,LIB.list);LIB.sel.clear();renderLib()};
+let LVI=0;
+function lvFrames(ex){return ex.full&&ex.full.length?ex.full:ex.frames}
+function lvLabelText(ex){return (LABELS[ex.label]||ex.label)+(ex.source==='live'&&ex.mode==='auto'&&!ex.checked?' · Auto, not checked':'')}
+function lvShow(){const ex=LIB.cur,F=lvFrames(ex);$('#lvrange').value=LVI;
+ const my=LVI,im=new Image();im.onload=()=>{if(my!==LVI||LIB.cur!==ex)return;const c=$('#lvimg'),g=c.getContext('2d');c.width=im.width;c.height=im.height;g.drawImage(im,0,0);
+  if(ex.full&&ex.full.length&&ex.line){g.strokeStyle=LVI===ex.labelIdx?'#2ee66b':'#ffd60a';g.lineWidth=Math.max(2,im.width/160);g.beginPath();g.moveTo(ex.line[0]*im.width,ex.line[1]*im.height);g.lineTo(ex.line[2]*im.width,ex.line[3]*im.height);g.stroke()}};im.src=F[LVI]||'';
+ const d=ex.detIdx;const rel=LVI===ex.labelIdx?'<b style="color:#2ee66b">finish frame</b>':(d!=null&&LVI===d?'the app’s original pick':`${LVI-ex.labelIdx>0?'+':''}${LVI-ex.labelIdx} frames from the finish frame`);
+ $('#lvinfo').innerHTML=`<span class="c-${ex.label}">${lvLabelText(ex)}</span> · ${esc(ex.file||'')}${ex.excluded?' · <b>excluded</b>':''}<br>Frame ${LVI+1} of ${F.length} · ${rel}`;
+ $$('#lvstrip img').forEach((im,i)=>im.classList.toggle('sel',i===ex.labelIdx));
+ $('#lvneg').style.display=ex.label==='negative'?'none':'';$('#lvok').textContent=ex.label==='negative'?'It Was a Crossing':'✓ Correct';
+}
 async function openExample(id){
- const p=curProf(),ex=await idb.get('ex:'+p.id+':'+id);if(!ex)return;LIB.cur=ex;
- $('#lvtitle').textContent=LABELS[ex.label]||ex.label;$('#lvimg').src=ex.thumb||'';
- $('#lvinfo').innerHTML=`<span class="c-${ex.label}">${LABELS[ex.label]}</span> · ${esc(ex.file||'live')} · at ${(+ex.mediaTime||0).toFixed(2)} s${ex.excluded?' · <b>excluded</b>':''}`;
- $('#lvstrip').innerHTML=ex.frames.map((u,i)=>`<img src="${u}" class="${i===ex.labelIdx?'sel':''}" alt="">`).join('');
+ const p=curProf(),ex=await idb.get('ex:'+p.id+':'+id);if(!ex)return;LIB.cur=ex;LVI=ex.labelIdx||0;
+ $('#lvtitle').textContent='Example';$('#lvrange').max=lvFrames(ex).length-1;
+ $('#lvstrip').innerHTML=ex.frames.map((u,i)=>`<img src="${u}" alt="">`).join('');
  $('#lvex').textContent=ex.excluded?'Include':'Exclude';
- $('#libview').classList.add('open');
+ $('#libview').classList.add('open');lvShow();
  const s0=$('#lvstrip .sel');if(s0)s0.scrollIntoView({inline:'center',block:'nearest'});
 }
+async function lvSave(ch){const p=curProf(),ex=LIB.cur;const nx=await updateEx(p.id,ex.id,{...ch,checked:true});if(nx){LIB.cur=nx;LIB.list=await exList(p.id);lvShow();renderLib()}}
+$('#lvrange').oninput=e=>{LVI=+e.target.value;lvShow()};
+$('#lvprev').onclick=()=>{if(LVI>0){LVI--;lvShow()}};
+$('#lvnext').onclick=()=>{if(LVI<lvFrames(LIB.cur).length-1){LVI++;lvShow()}};
+$('#lvuse').onclick=()=>{const ex=LIB.cur;const label=ex.label==='missed'?'missed':(ex.detIdx!=null&&LVI===ex.detIdx?'confirmed':'adjusted');lvSave({labelIdx:LVI,label})};
+$('#lvok').onclick=()=>{const ex=LIB.cur;if(ex.label==='negative'){lvSave({label:ex.detIdx!=null&&LVI===ex.detIdx?'confirmed':'adjusted',labelIdx:LVI})}else lvSave({label:ex.label==='missed'?'missed':ex.label})};
+$('#lvneg').onclick=()=>{const ex=LIB.cur;lvSave({label:'negative',labelIdx:ex.detIdx!=null?ex.detIdx:ex.labelIdx})};
 $('#lvclose').onclick=()=>$('#libview').classList.remove('open');
 $('#lvex').onclick=async()=>{const ex=LIB.cur,p=curProf();ex.excluded=!ex.excluded;await idb.set('ex:'+p.id+':'+ex.id,ex);const m=LIB.list.find(x=>x.id===ex.id);if(m)m.excluded=ex.excluded;await setExList(p.id,LIB.list);$('#libview').classList.remove('open');renderLib()};
 let lvArm=0;
 $('#lvdel').onclick=async()=>{const b=$('#lvdel');if(!(lvArm&&Date.now()-lvArm<3000)){lvArm=Date.now();b.textContent='Tap Again to Delete';setTimeout(()=>{if(lvArm&&Date.now()-lvArm>=3000){lvArm=0;b.textContent='Delete'}},3100);return}
  lvArm=0;b.textContent='Delete';const ex=LIB.cur,p=curProf();await idb.del('ex:'+p.id+':'+ex.id);LIB.list=LIB.list.filter(x=>x.id!==ex.id);await setExList(p.id,LIB.list);$('#libview').classList.remove('open');renderLib()};
 renderProfiles();
+
+/* ================= Phase 2: built-in learning (v1.24) =================
+   Looks at the "same view" around the line and answers: is the thing we're timing at the line now?
+   Features come from a 10x8 grid next to the line, compared with an empty-scene background. */
+const ML={X0:32,X1:72,Y0:4,Y1:60,CX:10,CY:8};
+ML.STRIP=[60,62,63,64,65,66,68];ML.NF=ML.CX*ML.CY*3+1+ML.STRIP.length;
+function mlFeat(px,bg){
+ const f=new Float32Array(ML.NF),cw=(ML.X1-ML.X0)/ML.CX,ch=(ML.Y1-ML.Y0)/ML.CY;let hot=0,near=0;
+ for(let cy=0;cy<ML.CY;cy++)for(let cx=0;cx<ML.CX;cx++){
+  let d=0,l=0,c=0,n=0;
+  for(let y=ML.Y0+cy*ch|0;y<ML.Y0+(cy+1)*ch;y+=2)for(let x=ML.X0+cx*cw|0;x<ML.X0+(cx+1)*cw;x+=2){
+   const o=(y*96+x)*4,r=px[o],g=px[o+1],b=px[o+2],R=bg[o],G=bg[o+1],B=bg[o+2];
+   d+=Math.abs(r-R)+Math.abs(g-G)+Math.abs(b-B);l+=(r+g+b)-(R+G+B);c+=(r-b)-(R-B);n++}
+  const k=(cy*ML.CX+cx)*3;f[k]=d/n/765;f[k+1]=l/n/765;f[k+2]=c/n/255;
+  if(cx>=ML.CX-3){near++;if(f[k]>0.08)hot++}
+ }
+ f[ML.CX*ML.CY*3]=hot/near;
+ /* fine-grained: how much of each pixel column right at the line differs from the empty scene */
+ ML.STRIP.forEach((x,j)=>{let on=0,n=0;for(let y=6;y<58;y++){const o=(y*96+x)*4;if(Math.abs(px[o]-bg[o])+Math.abs(px[o+1]-bg[o+1])+Math.abs(px[o+2]-bg[o+2])>60)on++;n++}f[ML.CX*ML.CY*3+1+j]=on/n});
+ return f;
+}
+function mlFlip(f){const o=new Float32Array(f.length);for(let cy=0;cy<ML.CY;cy++)for(let cx=0;cx<ML.CX;cx++)for(let j=0;j<3;j++)o[((ML.CY-1-cy)*ML.CX+cx)*3+j]=f[(cy*ML.CX+cx)*3+j];for(let i=ML.CX*ML.CY*3;i<f.length;i++)o[i]=f[i];return o}
+/* tiny neural network: NF -> 24 -> 1 */
+function mlNew(nf,h){const r=()=>(Math.random()*2-1)*Math.sqrt(6/(nf+h));const W1=new Float32Array(nf*h).map(r),b1=new Float32Array(h),W2=new Float32Array(h).map(()=>(Math.random()*2-1)*Math.sqrt(6/(h+1)));return{nf,h,W1,b1,W2,b2:0}}
+function mlProb(m,x){const{nf,h,W1,b1,W2}=m;let z=m.b2;for(let j=0;j<h;j++){let a=b1[j];const o=j*nf;for(let i=0;i<nf;i++)a+=W1[o+i]*((x[i]-m.mu[i])/m.sd[i]);if(a>0)z+=W2[j]*a}return 1/(1+Math.exp(-z))}
+async function mlTrain(samples,onProg){
+ const nf=ML.NF,h=24,m=mlNew(nf,h),n=samples.length;
+ m.mu=new Float32Array(nf);m.sd=new Float32Array(nf);
+ for(const s of samples)for(let i=0;i<nf;i++)m.mu[i]+=s.x[i]/n;
+ for(const s of samples)for(let i=0;i<nf;i++)m.sd[i]+=(s.x[i]-m.mu[i])**2/n;
+ for(let i=0;i<nf;i++)m.sd[i]=Math.sqrt(m.sd[i])+1e-3;
+ const pos=samples.filter(s=>s.y).length,neg=n-pos,wp=n/(2*Math.max(1,pos)),wn=n/(2*Math.max(1,neg));
+ const P=[m.W1,m.b1,m.W2],M=P.map(a=>new Float32Array(a.length)),V=P.map(a=>new Float32Array(a.length));let mb2=0,vb2=0,tstep=0;
+ const lr=0.004,b1a=0.9,b2a=0.999,EP=70,BS=32,hid=new Float32Array(h),xn=new Float32Array(nf);
+ const G=P.map(a=>new Float32Array(a.length));
+ for(let ep=0;ep<EP;ep++){
+  for(let i=n-1;i>0;i--){const j=Math.random()*(i+1)|0;[samples[i],samples[j]]=[samples[j],samples[i]]}
+  for(let s0=0;s0<n;s0+=BS){
+   G.forEach(g=>g.fill(0));let gb2=0;const end=Math.min(n,s0+BS);
+   for(let q=s0;q<end;q++){let x=samples[q].x;if(Math.random()<0.5)x=mlFlip(x);
+    for(let i=0;i<nf;i++)xn[i]=(x[i]+(Math.random()-0.5)*0.03-m.mu[i])/m.sd[i];
+    let z=m.b2;for(let j=0;j<h;j++){let a=m.b1[j];const o=j*nf;for(let i=0;i<nf;i++)a+=m.W1[o+i]*xn[i];hid[j]=a>0?a:0;z+=m.W2[j]*hid[j]}
+    const p=1/(1+Math.exp(-z)),y=samples[q].y,w=(y?wp:wn)*(samples[q].w||1),dz=(p-y)*w;
+    gb2+=dz;for(let j=0;j<h;j++){G[2][j]+=dz*hid[j];if(hid[j]>0){const dh=dz*m.W2[j],o=j*nf;G[1][j]+=dh;for(let i=0;i<nf;i++)G[0][o+i]+=dh*xn[i]}}}
+   tstep++;const bs=end-s0,c1=1-b1a**tstep,c2=1-b2a**tstep;
+   P.forEach((a,k)=>{const g=G[k],mm=M[k],vv=V[k];for(let i=0;i<a.length;i++){const gi=g[i]/bs+(k!==1?1e-4*a[i]:0);mm[i]=b1a*mm[i]+(1-b1a)*gi;vv[i]=b2a*vv[i]+(1-b2a)*gi*gi;a[i]-=lr*(mm[i]/c1)/(Math.sqrt(vv[i]/c2)+1e-8)}});
+   const g2=gb2/bs;mb2=b1a*mb2+(1-b1a)*g2;vb2=b2a*vb2+(1-b2a)*g2*g2;m.b2-=lr*(mb2/c1)/(Math.sqrt(vb2/c2)+1e-8);
+  }
+  if(onProg&&ep%5===4){onProg((ep+1)/EP);await sleep(0)}
+ }
+ return m;
+}
+const mlPack=m=>({nf:m.nf,h:m.h,W1:Array.from(m.W1),b1:Array.from(m.b1),W2:Array.from(m.W2),b2:m.b2,mu:Array.from(m.mu),sd:Array.from(m.sd)});
+const mlUnpack=o=>o&&({nf:o.nf,h:o.h,W1:Float32Array.from(o.W1),b1:Float32Array.from(o.b1),W2:Float32Array.from(o.W2),b2:o.b2,mu:Float32Array.from(o.mu),sd:Float32Array.from(o.sd)});
+/* decode an example's same-view frames to pixels (cached) */
+const decCache=new Map();
+function decodeURL(u){return new Promise(r=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=96;c.height=64;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,96,64);r(g.getImageData(0,0,96,64).data)};im.onerror=()=>r(null);im.src=u})}
+async function exPixels(ex){const k=ex.id+'|'+ex.frames.length;if(decCache.has(k))return decCache.get(k);const a=[];for(const u of ex.frames)a.push(await decodeURL(u));decCache.set(k,a);return a}
+/* which frames of an example are "at the line" (1) and which are not (0) */
+function exSamples(ex,pix){
+ const out=[],bg=pix[0];if(!bg)return out;const k=ex.labelIdx,N=pix.length;
+ if(ex.label==='negative'){const d=ex.detIdx!=null?ex.detIdx:k;for(let i=Math.max(1,d);i<Math.min(N,d+4);i++)if(pix[i])out.push({x:mlFeat(pix[i],bg),y:0,w:2});
+  for(let i=1;i<d;i+=Math.max(1,(d/4)|0))if(pix[i])out.push({x:mlFeat(pix[i],bg),y:0,w:1});return out}
+ for(let i=k;i<Math.min(N,k+3);i++)if(pix[i])out.push({x:mlFeat(pix[i],bg),y:1,w:i===k?2:1});
+ const hard=[[k-1,1],[k-2,1.5],[k-3,1.5]].filter(([i])=>i>=1);for(const [i,w] of hard)if(pix[i])out.push({x:mlFeat(pix[i],bg),y:0,w});
+ const span=k-3;if(span>1){const st=Math.max(1,(span/6)|0);for(let i=1;i<span;i+=st)if(pix[i])out.push({x:mlFeat(pix[i],bg),y:0,w:1})}
+ return out;
+}
+/* run a trained model over an example the way live timing would: first frame where 2 in a row say "yes" */
+function exPredict(m,pix){const bg=pix[0],ps=pix.map((p,i)=>i&&p?mlProb(m,mlFeat(p,bg)):0);for(let i=1;i<ps.length-1;i++)if(ps[i]>=0.5&&ps[i+1]>=0.5)return{idx:i,ps};if(ps.length>1&&ps[ps.length-1]>=0.5)return{idx:ps.length-1,ps};return{idx:-1,ps}}
+async function trainProfile(p,prog){
+ const l=(await exList(p.id)).filter(x=>!x.excluded);if(l.length<3)return{error:`Add at least 3 examples first (this profile has ${l.length}).`};
+ prog('Loading examples…',0);const exs=[];
+ for(let i=0;i<l.length;i++){const ex=await idb.get('ex:'+p.id+':'+l[i].id);if(ex){exs.push({ex,pix:await exPixels(ex)})}if(i%5===0)prog('Loading examples…',i/l.length*0.2)}
+ /* hold back about 1 in 5 examples to test on */
+ const order=exs.slice().sort(()=>Math.random()-0.5),nTest=exs.length>=8?Math.max(2,Math.round(exs.length/5)):0,test=order.slice(0,nTest),train=order.slice(nTest);
+ const samp=a=>a.flatMap(e=>exSamples(e.ex,e.pix));
+ let report=null;
+ if(nTest){prog('Practicing on most examples, testing on the rest…',0.2);const m0=await mlTrain(samp(train),f=>prog('Practicing…',0.2+f*0.35));report=score(m0,test)}
+ prog('Learning from all examples…',0.6);const m=await mlTrain(samp(exs),f=>prog('Learning from all examples…',0.6+f*0.38));
+ if(!report)report={...score(m,exs),self:true};
+ const info={at:Date.now(),n:exs.length,report};
+ await idb.set('model:'+p.id,{m:mlPack(m),info});p.trained=info;if(p.useModel===undefined)p.useModel=true;saveProfiles();loadModel();
+ return info;
+}
+function score(m,set){let fin=0,exact=0,one=0,missed=0,early=0,duds=0,dudsOk=0;
+ for(const {ex,pix} of set){const r=exPredict(m,pix);
+  if(ex.label==='negative'){duds++;const d=ex.detIdx!=null?ex.detIdx:ex.labelIdx;if(!(r.idx>=0&&Math.abs(r.idx-d)<=3))dudsOk++;continue}
+  fin++;if(r.idx<0)missed++;else{const e=r.idx-ex.labelIdx;if(e===0)exact++;if(Math.abs(e)<=1)one++;else if(e<-1)early++}}
+ return{fin,exact,one,missed,early,duds,dudsOk}}
+function reportText(info){if(!info)return'Not trained yet.';const r=info.report,d=new Date(info.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ const what=r.self?`Checked on its own ${r.fin} finishes (add 8+ examples for a fair test)`:`Tested on ${r.fin} finish${r.fin===1?'':'es'} it hadn’t seen`;
+ return`Trained ${d} on ${info.n} examples. ${what}: ${r.exact} exact, ${r.one} within one frame, ${r.missed} missed${r.early?`, ${r.early} too early`:''}.${r.duds?` Ignored ${r.dudsOk} of ${r.duds} duds.`:''}`}
+/* live use */
+let MODEL=null,mlCan=null,mlCx=null,mlBg=null,modelP=0;
+async function loadModel(){MODEL=null;mlBg=null;const p=curProf();if(!p||!p.trained||p.useModel===false)return;const o=await idb.get('model:'+p.id);if(curProf()===p&&o)MODEL=mlUnpack(o.m)}
+function mlLive(){
+ if(!MODEL||!L)return 0;
+ if(!mlCan){mlCan=document.createElement('canvas');mlCan.width=96;mlCan.height=64;mlCx=mlCan.getContext('2d',{willReadFrequently:true})}
+ const len=Math.hypot(L.bx-L.ax,L.by-L.ay)||1,dx=(L.bx-L.ax)/len,dy=(L.by-L.ay)/len,sg=Math.sign(L.D)||1,tx=-L.nx*sg,ty=-L.ny*sg,k=56/len,Mx=(L.ax+L.bx)/2,My=(L.ay+L.by)/2;
+ mlCx.setTransform(1,0,0,1,0,0);mlCx.fillStyle='#000';mlCx.fillRect(0,0,96,64);
+ mlCx.setTransform(k*tx,k*dx,k*ty,k*dy,64-k*(tx*Mx+ty*My),32-k*(dx*Mx+dy*My));mlCx.drawImage(pc,0,0,W,H);mlCx.setTransform(1,0,0,1,0,0);
+ const px=mlCx.getImageData(0,0,96,64).data;
+ if(!mlBg||mlBg.len!==len){mlBg=new Float32Array(px);mlBg.len=len}
+ const p=mlProb(MODEL,mlFeat(px,mlBg));
+ if(p<0.3&&occL<S.minRun){for(let i=0;i<px.length;i++)mlBg[i]+=(px[i]-mlBg[i])*0.08}
+ return p;
+}
+$('#libtrain').onclick=async()=>{const p=curProf();if(!p)return;const b=$('#libtrain');b.disabled=true;const r=await trainProfile(p,(t,f)=>{$('#libmodel').textContent=`${t} ${Math.round(f*100)}%`});b.disabled=false;renderProfiles();renderLib();if(r.error)$('#libmodel').textContent=r.error};
+$('#ptrain').onclick=async()=>{
+ const p=curProf();if(!p){$('#pmsg').textContent='Standard never learns. Pick or create a profile first.';return}
+ const b=$('#ptrain');b.disabled=true;
+ const r=await trainProfile(p,(t,f)=>{$('#pmsg').textContent=`${t} ${Math.round(f*100)}%`});
+ b.disabled=false;$('#pmsg').textContent=r.error||reportText(r);renderProfiles();
+};
+$('#pusemodel').onchange=e=>{const p=curProf();if(!p)return;p.useModel=e.target.checked;saveProfiles();loadModel();renderProfiles()};
+loadModel();
 
 /* ---------- boot ---------- */
 buildSamples();renderSettings();renderLog();paintSwatch();setState('idle','Tap Start Camera');loadBlobs();
