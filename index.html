@@ -54,7 +54,7 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.18</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.21</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
@@ -115,7 +115,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 
 <section class="sheet" id="p-cam">
   <h2>Camera and sound <button data-close aria-label="Close" class="x">✕</button></h2>
-  <p>Open this page in Safari, turn off silent mode, and allow the camera when asked. The microphone is only used when you record your own sounds.</p>
+  <p>Open this page in Safari, turn off silent mode, and allow the camera when asked. The microphone is only used when you record your own sounds or run Mic Check.</p>
   <div class="row"><button class="pri" id="runcheck">Start Camera</button></div>
   <div class="kv" id="checkkv"></div>
   <p id="verdict"></p>
@@ -142,7 +142,12 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <h3>What counts as crossing</h3>
   <label class="f">Detect<select id="det"><option value="body">Anything (first thing across)</option><option value="cap">One color (cap, jersey)</option></select></label>
   <div class="row"><button id="pickcap">Pick the Color</button><span id="swatch"></span></div>
-  <div class="kv"><span>Line covered now</span><b id="occl">–</b><span>Approach side covered now</span><b id="occp">–</b></div>
+  <h3>Look for a long body</h3>
+  <p>When on, a crossing only counts if it’s connected to a long, solid shape reaching back from the line into the shaded zone, like a hand, arm, head and shoulders. Splash, ripples and shadows are broken up and short, so they’re ignored. The time still comes from the first frame the shape touched the line.</p>
+  <label class="f">Look for a long body<input type="checkbox" id="lb-on"></label>
+  <label class="f"><span>Required length<small>How much of the shaded zone the shape must reach into</small></span><select id="lb-len"><option value="0.25">Short</option><option value="0.45">Medium</option><option value="0.7">Long</option></select></label>
+  <label class="f"><span>Skin-colored only<small>The long shape must be skin-toned, from pale to very dark brown. Water, lane lines, caps and suits don’t count.</small></span><input type="checkbox" id="lb-dark"></label>
+  <div class="kv"><span>Line covered now</span><b id="occl">–</b><span>Approach side covered now</span><b id="occp">–</b><span>Body length now</span><b id="lbnow">–</b></div>
 </div>
   <h3>Sounds (Auto mode)</h3>
   <label class="f">"Take your mark"<select id="markSrc"><option value="system">Built-in voice</option><option value="custom">My recording</option><option value="none">None</option></select></label>
@@ -158,7 +163,13 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <div class="seg" id="outseg" style="margin:6px 0"><button data-out="wired">Phone or Wired</button><button data-out="bt">Bluetooth</button></div>
   <p id="outnote"></p>
   <div id="btblock">
-  <p>Bluetooth speakers and earbuds play sound a little late. Measure it once per Bluetooth device: press <b>Tap Along</b> and tap the pad in rhythm with the tones. Listen to the first few, then tap along. Afterward you can see each tap, fine-tune, and check it.</p>
+  <div class="snd">
+    <b>Mic Check</b> <small>(Bluetooth speakers)</small>
+    <p style="margin:4px 0 8px">Put the phone near the speaker and keep things quiet. The app plays a few tones, listens with the mic, and measures exactly how late the speaker is. The mic is on only during the check.</p>
+    <div class="row"><button class="pri" id="miccheck">Mic Check</button><span id="micmsg" style="color:#c8c8c2"></span></div>
+  </div>
+  <p style="margin-top:14px"><b>Using earbuds?</b> Mic Check can’t measure earbuds, so use Tap Along below.</p>
+  <p>Press <b>Tap Along</b> and tap the pad in rhythm with the tones. Listen to the first few, then tap along. Afterward you can see each tap, fine-tune, and check it.</p>
   <div class="snd">
     <div class="row"><button class="pri" id="tapgo">Tap Along</button><span id="tapmsg" style="color:#c8c8c2"></span></div>
     <div id="tappad" style="height:120px;border-radius:12px;background:#1b1b1b;border:2px dashed #444;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#888;touch-action:none;-webkit-user-select:none;user-select:none">Tap here</div>
@@ -194,7 +205,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- settings ---------- */
-const DEF={mode:'manual',det:'body',autoShow:10,autoGap:10,manualClear:0,manualTone:false,minT:1.5,maxT:120,persist:3,sens:60,minRun:8,spk:0,output:'wired',btDelay:0,cam:0,thr:0.3,
+const DEF={mode:'manual',det:'body',autoShow:10,autoGap:10,manualClear:0,manualTone:false,longBody:false,longLen:0.45,skinOnly:false,minT:1.5,maxT:120,persist:3,sens:60,minRun:8,spk:0,output:'wired',btDelay:0,cam:0,thr:0.3,
  delayMode:'random',delayFixed:1.5,delayMin:1.2,delayMax:2.5,announce:true,hist:true,shadow:true,splash:true,fwd:true,side:1,line:null,cap:null,tone:'mid',markSrc:'system'};
 const S={...DEF};
 let RAW={};try{RAW=JSON.parse(localStorage.getItem('dive15.v1')||'{}')||{};Object.assign(S,RAW)}catch(e){}
@@ -291,6 +302,29 @@ function flashAt(t){const f=$('#syncflash');setTimeout(()=>{f.style.background='
 function checkTones(n){if(!ctx)return;ctx.resume();const my=++chk;let i=0;const one=()=>{if(my!==chk)return;flashAt(startTone(0.15)+spkMs());if(++i<n)setTimeout(one,1300)};one()}
 $('#spkslider').onchange=()=>checkTones(1);
 $('#spkcheck').onclick=async()=>{if(!ctx&&!await initMedia())return;checkTones(3)};
+let micRun=false;
+$('#miccheck').onclick=async()=>{
+ if(micRun)return;if(!ctx&&!await initMedia())return;ctx.resume();
+ const msg=$('#micmsg'),btn=$('#miccheck');micRun=true;btn.disabled=true;msg.textContent='Turning on the mic…';
+ const done=t=>{micRun=false;btn.disabled=false;onsetCb=null;micThr=0;dropMic();msg.textContent=t};
+ const m=await getMic();if(!m){done('Microphone blocked. Allow it in Settings › Safari › Microphone.');return}
+ const tr=m.getAudioTracks()[0],inLat=(tr&&tr.getSettings&&tr.getSettings().latency||0)*1000;
+ msg.textContent='Listening to the room…';level=0;let noise=0;
+ for(let i=0;i<8;i++){await sleep(60);noise=Math.max(noise,level)}
+ micThr=Math.min(0.6,Math.max(0.04,noise*4));
+ msg.textContent='Measuring…';
+ const res=[];
+ for(let i=0;i<6;i++){
+  const r=await new Promise(ok=>{const sent=ctxToPerf(ctx.currentTime+0.25);startTone(0.25);
+   setTimeout(()=>{onsetCb=t=>ok(t-sent)},Math.max(0,sent-performance.now()-30));setTimeout(()=>ok(null),1700)});
+  onsetCb=null;if(r!==null&&r>-30&&r<1200)res.push(r-inLat);await sleep(700);
+ }
+ if(res.length<3){done('Couldn’t hear the speaker clearly. Move the phone closer, turn the volume up, and try again.');return}
+ res.sort((a,b)=>a-b);const med=res[Math.floor(res.length/2)],spread=res[res.length-1]-res[0];
+ const was=S.btDelay;S.btDelay=Math.max(0,Math.min(1000,Math.round(med/5)*5));save();showSpk();renderControls();
+ done(`Measured ${S.btDelay} ms (was ${was} ms). Saved.`+(spread>60?' Readings varied a bit; running it again may help.':'')+' Listen to the check:');
+ setTimeout(()=>checkTones(3),600);
+};
 let tapRun=null;
 function showTapRes(rows,d){
  const srt=d.slice().sort((a,b)=>a-b),med=srt.length?srt[Math.floor(srt.length/2)]:null;
@@ -380,10 +414,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ---------- audio ---------- */
 let level=0,onsetCb=null;
+let micThr=0;
 function onAudio(e){
  const d=e.inputBuffer.getChannelData(0),sr=e.inputBuffer.sampleRate,t0=performance.now()-d.length/sr*1000;
  let pk=0,hit=-1;
- for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;if(hit<0&&a>S.thr)hit=i}
+ const th=micThr||S.thr;for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;if(hit<0&&a>th)hit=i}
  level=Math.max(pk,level*0.85);
  if(hit>=0&&onsetCb){const cb=onsetCb;onsetCb=null;cb(t0+hit/sr*1000)}
 }
@@ -444,11 +479,38 @@ function buildSamples(){
   let x=Math.round(ax+dx*i+nx*(off+k*1.5)),y=Math.round(ay+dy*i+ny*(off+k*1.5));
   x=Math.min(W-1,Math.max(0,x));y=Math.min(H-1,Math.max(0,y));a[i*3+k+1]=(y*W+x)*4}return a};
  const li=mk(0),pi=mk(D);
- L={li,pi,bgL:new Float32Array(li.length*3),bgP:new Float32Array(pi.length*3),readyL:false,readyP:false,ax,ay,bx,by,nx,ny,D};
+ const ZD=Math.round(W*0.3),STEP=2,cols=Math.max(2,Math.floor(n/STEP)),rows=Math.max(2,Math.floor(ZD/STEP)),zi=new Int32Array(cols*rows),sg=Math.sign(D)||1;
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){let x=Math.round(ax+dx*c*STEP+nx*sg*r*STEP),y=Math.round(ay+dy*c*STEP+ny*sg*r*STEP);x=Math.min(W-1,Math.max(0,x));y=Math.min(H-1,Math.max(0,y));zi[r*cols+c]=(y*W+x)*4}
+ L={li,pi,bgL:new Float32Array(li.length*3),bgP:new Float32Array(pi.length*3),readyL:false,readyP:false,ax,ay,bx,by,nx,ny,D,
+  Z:{zi,cols,rows,step:STEP,depth:ZD,sg,bg:new Float32Array(cols*rows*3),fg:new Uint8Array(cols*rows),ready:false,reach:0}};
 }
 function hueSat(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn;let h=0;
  if(c){if(mx===r)h=((g-b)/c+6)%6;else if(mx===g)h=(b-r)/c+2;else h=(r-g)/c+4}return[h*60,mx?c/mx:0,mx]}
 function capMatch(r,g,b){if(!S.cap)return false;const[h,s,v]=hueSat(r,g,b);const dh=Math.min(Math.abs(h-S.cap.h),360-Math.abs(h-S.cap.h));return dh<22&&s>Math.max(0.3,S.cap.s*0.55)&&v>45}
+function isFg(r,g,b,bg,o){
+ if(S.det==='cap')return capMatch(r,g,b);
+ const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+ let fg=Math.abs(r-bg[o])+Math.abs(g-bg[o+1])+Math.abs(b-bg[o+2])>S.sens&&!(S.splash&&mn>165&&mx-mn<50);
+ if(fg&&S.shadow){const sb=bg[o]+bg[o+1]+bg[o+2]+3,sq=r+g+b+3,ra=sq/sb;if(ra>0.3&&ra<0.97&&Math.abs(r/sq-bg[o]/sb)<0.05&&Math.abs(g/sq-bg[o+1]/sb)<0.05)fg=false}
+ return fg;
+}
+/* long-body check: flood-fill changed cells from the line back into the approach zone; returns how far (0–1) a connected shape reaches */
+/* skin tones of every shade share a narrow color band (YCbCr chroma); they differ mostly in brightness */
+function isSkin(r,g,b){const y=0.299*r+0.587*g+0.114*b,cb=128-0.168736*r-0.331264*g+0.5*b,cr=128+0.5*r-0.418688*g-0.081312*b;return y>25&&cb>=77&&cb<=127&&cr>=133&&cr<=173}
+function bodyReach(d){
+ const Z=L.Z,{zi,cols,rows,bg,fg}=Z,init=!Z.ready;
+ for(let k=0;k<zi.length;k++){const p=zi[k],r=d[p],g=d[p+1],b=d[p+2],o=k*3;
+  if(init){bg[o]=r;bg[o+1]=g;bg[o+2]=b}
+  const f=isFg(r,g,b,bg,o);fg[k]=f&&(!S.skinOnly||isSkin(r,g,b))?1:0;
+  if(!f){bg[o]+=(r-bg[o])*0.06;bg[o+1]+=(g-bg[o+1])*0.06;bg[o+2]+=(b-bg[o+2])*0.06}}
+ Z.ready=true;
+ const seen=new Uint8Array(zi.length),q=[];let far=0;
+ for(let c=0;c<cols;c++)if(fg[c]){seen[c]=1;q.push(c)}
+ while(q.length){const k=q.pop(),r=(k/cols)|0,c=k-r*cols;if(r>far)far=r;
+  const nb=[r>0?k-cols:-1,r<rows-1?k+cols:-1,c>0?k-1:-1,c<cols-1?k+1:-1];
+  for(const m of nb)if(m>=0&&!seen[m]&&fg[m]){seen[m]=1;q.push(m)}}
+ return far/(rows-1);
+}
 function zone(d,idx,bg,init){
  const n=idx.length/3;let run=0,best=0;
  for(let i=0;i<n;i++){
@@ -456,11 +518,7 @@ function zone(d,idx,bg,init){
   for(let k=0;k<3;k++){
    const j=i*3+k,p=idx[j],r=d[p],g=d[p+1],b=d[p+2],o=j*3;
    if(init){bg[o]=r;bg[o+1]=g;bg[o+2]=b}
-   let fg;
-   if(S.det==='cap')fg=capMatch(r,g,b);
-   else{const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-    fg=Math.abs(r-bg[o])+Math.abs(g-bg[o+1])+Math.abs(b-bg[o+2])>S.sens&&!(S.splash&&mn>165&&mx-mn<50);
-    if(fg&&S.shadow){const sb=bg[o]+bg[o+1]+bg[o+2]+3,sq=r+g+b+3,ra=sq/sb;if(ra>0.3&&ra<0.97&&Math.abs(r/sq-bg[o]/sb)<0.05&&Math.abs(g/sq-bg[o+1]/sb)<0.05)fg=false}}
+   const fg=isFg(r,g,b,bg,o);
    if(fg)f=true;else{bg[o]+=(r-bg[o])*0.08;bg[o+1]+=(g-bg[o+1])*0.08;bg[o+2]+=(b-bg[o+2])*0.08}
   }
   if(f){run++;if(run>best)best=run}else run=0;
@@ -476,6 +534,7 @@ function frame(now,meta){
  ring[ri].getContext('2d').drawImage(pc,0,0);ringT[ri]=t;const thisRi=ri;ri=(ri+1)%RING;
  if(L){const d=px.getImageData(0,0,W,H).data;
   occL=zone(d,L.li,L.bgL,!L.readyL);L.readyL=true;occP=zone(d,L.pi,L.bgP,!L.readyP);L.readyP=true;
+  if(S.longBody&&S.det!=='cap')L.Z.reach=bodyReach(d);else L.Z.reach=0;
   if(st==='run')detect(t,thisRi)}
  if(pendingClip&&fc>=pendingClip.after){const p0=pendingClip;pendingClip=null;buildClip(p0)}
 }
@@ -489,9 +548,11 @@ function detect(t,thisRi){
  if(occP>=S.minRun)det.lastPre=t;
  if(el<S.minT){det.cnt=0;det.prevFrame=t;return}
  if(occL>=S.minRun){
-  if(det.cnt===0){det.first=t;det.prev=det.prevFrame||t;det.firstRi=thisRi}
+  if(det.cnt===0){det.first=t;det.prev=det.prevFrame||t;det.firstRi=thisRi;det.long=false}
   det.cnt++;
+  if(S.longBody&&S.det!=='cap'&&L.Z.reach>=S.longLen)det.long=true;
   if(det.cnt>=S.persist){
+   if(S.longBody&&S.det!=='cap'&&!det.long){det.prevFrame=t;return}
    if(S.fwd&&S.det!=='cap'&&det.lastPre<det.first-1000)det.cnt=0;
    else{finish(det.first-(det.first-det.prev)/2-S.cam);return}
   }
@@ -577,7 +638,7 @@ function tick(){
  }
  drawOverlay();
  if($('#p-cam').classList.contains('open'))updateCheck();
- if($('#p-set').classList.contains('open')){drawDirPrev();$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line'}
+ if($('#p-set').classList.contains('open')){drawDirPrev();$('#occl').textContent=L?Math.round(occL)+'%':'no line';$('#occp').textContent=L?Math.round(occP)+'%':'no line';$('#lbnow').textContent=!S.longBody?'off':L?Math.round(L.Z.reach*100)+'% (needs '+Math.round(S.longLen*100)+'%)':'no line'}
  requestAnimationFrame(tick);
 }
 
@@ -586,7 +647,11 @@ let picking=null,pts=[],ptsT=0;
 function stopPicking(){if(picking||pts.length){picking=null;pts=[];hint('')}}
 function vRect(cw,ch){const vw=vid.videoWidth||16,vh=vid.videoHeight||9,s=Math.min(cw/vw,ch/vh);return{x:(cw-vw*s)/2,y:(ch-vh*s)/2,w:vw*s,h:vh*s}}
 function drawLineGfx(oc,X,Y){
- if(!L)return;{
+ if(!L)return;
+ if(S.longBody&&S.det!=='cap'){const Z=L.Z,ox=L.nx*Z.sg*Z.depth,oy=L.ny*Z.sg*Z.depth,lit=Z.reach>=S.longLen;
+  oc.fillStyle=lit?'rgba(46,230,107,.22)':'rgba(255,214,10,.12)';oc.beginPath();oc.moveTo(X(L.ax),Y(L.ay));oc.lineTo(X(L.bx),Y(L.by));oc.lineTo(X(L.bx+ox),Y(L.by+oy));oc.lineTo(X(L.ax+ox),Y(L.ay+oy));oc.closePath();oc.fill();
+  const rx=S.longLen;oc.setLineDash([3,5]);oc.lineWidth=2;oc.strokeStyle='rgba(255,214,10,.6)';oc.beginPath();oc.moveTo(X(L.ax+ox*rx),Y(L.ay+oy*rx));oc.lineTo(X(L.bx+ox*rx),Y(L.by+oy*rx));oc.stroke();oc.setLineDash([])}
+ {
   const on=occL>=S.minRun,pon=occP>=S.minRun;
   oc.lineWidth=5;oc.strokeStyle=on?'#2ee66b':'#ffd60a';
   oc.beginPath();oc.moveTo(X(L.ax),Y(L.ay));oc.lineTo(X(L.bx),Y(L.by));oc.stroke();
@@ -662,7 +727,7 @@ function updateCheck(){
   ['Camera',stream?`<span class="ok">on</span> ${set.width||vid.videoWidth}×${set.height||vid.videoHeight}`:'<span class="warn">off</span>'],
   ['Frame rate',stream?`<span class="${fc2}">${fps} fps</span> (${fps?(1000/fps).toFixed(0):'–'} ms per frame)`:'–'],
   ['Frame timestamps',stream?(hasRVFC?(hasCapT?'<span class="ok">exact capture time</span>':'<span class="warn">frame callback</span>'):'<span class="warn">basic</span>'):'–'],
-  ['Microphone',mic?'<span class="ok">on (recording)</span>':'off — only used to record sounds'],
+  ['Microphone',mic?'<span class="ok">on</span>':'off — only used to record sounds or for Mic Check'],
   ['Screen stays on',wake?'<span class="ok">yes</span>':'<span class="warn">no — set Auto-Lock to Never</span>'],
   ['Sound output',S.output==='bt'?`Bluetooth, ${S.btDelay} ms delay`:'Phone or wired, no delay']];
  $('#checkkv').innerHTML=rows.map(([a,b])=>`<span>${a}</span><b>${b}</b>`).join('');
@@ -702,6 +767,10 @@ $('#primary').onclick=async()=>{
 $('#runcheck').onclick=async()=>{await initMedia()};
 $('#drawline').onclick=async()=>{if(!stream&&!await initMedia())return;if(st==='result'||st==='wait'){autoOn=false;ready()}closePanels();pts=[];hint('Tap one end of the finish line')};
 $('#flip').onclick=()=>{S.side*=-1;save();buildSamples()};
+$('#lb-on').checked=S.longBody;$('#lb-len').value=String(S.longLen);$('#lb-dark').checked=S.skinOnly;
+$('#lb-on').onchange=e=>{S.longBody=e.target.checked;save();if(L)L.Z.ready=false};
+$('#lb-len').onchange=e=>{S.longLen=+e.target.value;save()};
+$('#lb-dark').onchange=e=>{S.skinOnly=e.target.checked;save()};
 $('#det').value=S.det;$('#det').onchange=e=>{S.det=e.target.value;save();if(L){L.readyL=L.readyP=false}if(st==='idle'||st==='ready')ready()};
 $('#pickcap').onclick=async()=>{if(!stream&&!await initMedia())return;closePanels();picking='cap';hint('Tap the color to track (cap, jersey)')};
 
