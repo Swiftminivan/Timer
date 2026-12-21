@@ -49,19 +49,20 @@ body[data-st=run] #time{color:var(--ink)}
 body[data-st=result] #time{color:var(--acc)}
 body[data-st=mark] #time,body[data-st=wait] #time{color:var(--blue)}
 button.fs{background:transparent;border:2px solid #ff5a5a;color:#ff7b7b;font-weight:800}
-#fsbtn{display:none;pointer-events:auto;margin:8px auto 2px;min-height:56px;min-width:180px;font-size:22px}
+#fsbtn{display:none;pointer-events:auto;flex:0 1 auto;min-width:0;margin:0;min-height:64px;padding:0 14px;font-size:17px;line-height:1.1}
 #fsbtn.show{display:inline-block}
-#finbox{display:none;pointer-events:auto;margin:6px auto 0;width:min(72vw,440px);cursor:pointer}
+#finbox{display:none;pointer-events:auto;margin:10px auto 0;width:fit-content;max-width:min(80vw,440px);cursor:pointer;position:relative}
 body[data-st=result] #finbox.show{display:block}
 #fin{display:block;margin:0 auto;width:auto;max-width:100%;max-height:var(--finmax,32vh);border:3px solid var(--go);border-radius:8px;background:#111}
-#fincap{font-size:15px;color:#ddd;padding-top:4px}
+#fincap{position:absolute;left:3px;right:3px;bottom:3px;font-size:13px;font-weight:600;color:#eee;padding:3px 0;background:#000a;border-radius:0 0 6px 6px}
 #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;max-width:calc(100% - 20px);text-align:center;font-size:17px;font-weight:700;color:var(--acc);pointer-events:none;background:#000c;border-radius:10px;padding:6px 12px}
 #hint:empty{display:none}
 #lockbtn{position:absolute;left:10px;bottom:10px;min-height:44px;padding:0 12px;font-size:16px;font-weight:700;border-radius:22px;background:#000b;border:1.5px solid #555;color:#aaa;z-index:2;white-space:nowrap}
+body:not([data-st=ready]):not([data-st=idle]) #lockbtn{display:none}
 #lockbtn.on{border-color:var(--acc);background:#2a2300;color:var(--acc)}
-#undobar{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:#111e;border:1px solid var(--acc);border-radius:12px;padding:4px 6px 4px 14px;font-weight:700;color:var(--ink);z-index:3}
+#undobar{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);white-space:nowrap;display:none;align-items:center;gap:14px;background:#111e;border:1px solid var(--acc);border-radius:12px;padding:6px 6px 6px 16px;font-weight:700;color:var(--ink);z-index:3}
 #undobar.on{display:flex}
-#undobar button{min-height:40px;background:var(--acc);color:#000;border-color:var(--acc);font-weight:800}
+#undobar button{min-height:40px;min-width:76px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;text-align:center;background:var(--acc);color:#000;border-color:var(--acc);font-weight:800}
 #hint.err{color:#ff6b6b}
 #sndbar{display:none;margin:0 10px 6px;padding:5px 10px;border-radius:8px;background:#3a1010;border:1px solid #ff6b6b;color:#ffb3b3;font-size:14px;font-weight:700;text-align:center}
 #sndbar.on{display:block}
@@ -96,11 +97,12 @@ footer .seg button{padding:0 12px}
 #bigstrip #primary{min-width:96px;flex:none}
 #bigstrip #markbtn{min-height:56px}
 #primary{margin-left:auto;min-width:110px;flex:none;min-height:64px;font-size:26px;font-weight:800}
-#primary.go{background:var(--go);border-color:var(--go);color:#000;flex:1;max-width:420px;min-height:88px;font-size:40px}
+#primary.cam{min-width:0;flex:0 1 auto;font-size:20px;padding:0 14px;line-height:1.1}
+#primary.go{background:var(--go);border-color:var(--go);color:#000;flex:1 1 auto;min-width:0;padding:0 14px;max-width:420px;min-height:88px;font-size:clamp(26px,7.5vw,40px)}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.27</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.28</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="timesbtn">Times</button>
@@ -111,7 +113,7 @@ footer .seg button{padding:0 12px}
 <div id="stage">
   <video id="vid" playsinline muted autoplay></video>
   <canvas id="ov"></canvas>
-  <div id="big"><div id="time">0.00</div><div id="msg">Tap Start camera</div><button id="fsbtn" class="fs">False Stop</button><div id="finbox"><canvas id="fin"></canvas><div id="fincap">Checking the finish…</div></div></div>
+  <div id="big"><div id="time">0.00</div><div id="msg">Tap Start camera</div><div id="finbox"><canvas id="fin"></canvas><div id="fincap">Checking the finish…</div></div></div>
   <div id="hint"></div>
   <button id="lockbtn" aria-label="Lock the line" aria-pressed="false">🔓 Line</button>
   <div id="undobar" role="status"><span>Line moved</span><button id="undobtn">Undo</button></div>
@@ -120,6 +122,7 @@ footer .seg button{padding:0 12px}
   <div class="seg" id="modes"><button data-m="manual">Manual</button><button data-m="auto">Auto</button></div>
   <label id="mtone" style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600"><input type="checkbox" id="mtonechk" style="width:22px;height:22px;accent-color:var(--acc)">Start Tone</label>
   <span id="btnote" style="display:none;font-size:13px;color:var(--acc);align-items:center;gap:4px">⚠ BT delay <b id="btnoteval"></b>&nbsp;ms <button id="btedit" style="min-height:36px;padding:0 8px;background:none;border:0;color:var(--acc);text-decoration:underline;font-size:13px">Edit</button></span>
+  <button id="fsbtn" class="fs">False Stop</button>
   <button id="markbtn" aria-label="Mark the finish now">Mark Finish</button>
   <button id="primary" class="pri">Start Camera</button>
 </footer>
@@ -176,6 +179,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <p id="pintro">Detection decides when something crosses your line. <b>Standard</b> uses fixed rules. Make a profile for each place or situation, turn on <b>Learning</b>, and it gets better from your corrections.</p>
   <div id="proflist"></div>
   <label class="f"><span>Learn from these runs<small>Every finish is saved to this profile’s library. Fix or remove any of them later.</small></span><input type="checkbox" id="plearnchk"></label>
+  <p id="pguide" style="margin:2px 0 10px;font-size:14px;color:#ccc"><b style="color:var(--ink)">Needs about 20–30 reps to learn well.</b> It starts updating itself at 10. Pick the finish frame the same way every time.<br><span id="pcount" style="color:var(--acc);font-weight:700"></span></p>
   <div class="row"><button id="pnew">New Profile</button><button id="pren">Rename</button><button id="plib">Open Library</button></div>
   <h3>Learning</h3>
   <p id="pmodel" style="margin:4px 0 8px"></p>
@@ -350,7 +354,7 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
   <div id="cliplab"></div>
   <input type="range" id="cliprange" min="0" max="0" value="0" aria-label="Frame">
   <div class="row" style="justify-content:center"><button id="clipprev">◀ Prev</button><button class="pri" id="clipuse">Use This Frame</button><button id="clipnext">Next ▶</button></div>
-  <div class="row" style="justify-content:center"><button id="clipneg" class="fs">False Stop</button></div>
+  <div class="row" style="justify-content:center"><button id="clipneg" class="fs">False Stop</button><button id="clipdel">Delete Rep</button></div>
 </div>
 
 <script>
@@ -802,7 +806,7 @@ function showResult(rec){
  const {id,sec,check}=rec,day=new Date().toDateString();
  LASTSEC={id,sec,marked:!!rec.marked};
  $('#time').textContent=sec.toFixed(2);
- $('#finbox').classList.add('show');$('#fincap').textContent='Checking the finish…';
+ $('#finbox').classList.add('show');$('#fincap').textContent='Checking…';
  const fcv=$('#fin');fcv.width=W;fcv.height=H;const fx=fcv.getContext('2d');fx.fillStyle='#111';fx.fillRect(0,0,W,H);requestAnimationFrame(fitFin);
  const c=CLIPS.get(id);if(c&&c.ready){const im=new Image();im.onload=()=>drawFin(im,c.line);im.src=c.frames[c.trig].u}
  if(S.hist){
@@ -834,20 +838,21 @@ function falseStop(){
 function fitFin(){
  if(document.body.classList.contains('big'))return;
  const fb=$('#finbox'),stg=$('#stage');if(!fb.classList.contains('show'))return;
- const top=$('#fin').getBoundingClientRect().top,bot=stg.getBoundingClientRect().bottom,cap=$('#fincap').offsetHeight||24;
- const room=Math.max(60,Math.floor(bot-top-cap-14));document.documentElement.style.setProperty('--finmax',room+'px');
+ const top=$('#fin').getBoundingClientRect().top,bot=stg.getBoundingClientRect().bottom;
+ const room=Math.max(60,Math.floor(bot-top-12));document.documentElement.style.setProperty('--finmax',room+'px');
 }
 window.addEventListener('resize',()=>setTimeout(fitFin,50));
 function drawFin(src,line,sec){
  const c=$('#fin'),g=c.getContext('2d');c.width=W;c.height=H;g.drawImage(src,0,0,W,H);
  g.strokeStyle='#2ee66b';g.lineWidth=2.5;g.beginPath();g.moveTo(line[0]*W,line[1]*H);g.lineTo(line[2]*W,line[3]*H);g.stroke();
- $('#fincap').textContent='The frame that stopped the clock. Tap to check or adjust.';
+ $('#fincap').textContent='Tap to check';
  fitFin();
 }
 function buildClip(p0){
  const list=[],lp=curProf(),learn=!!(lp&&lp.learn);
  for(let k=0;k<RING;k++){const i=(ri+k)%RING;if(!ringT[i])continue;const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(ring[i],0,0);list.push({c,t:ringT[i]})}
  let trig=list.findIndex(f=>f.t===p0.firstT);if(trig<0)trig=0;
+ if(p0.del)return;
  let exInfo=learn&&L&&!p0.bg?liveSave(lp,list,trig,p0):null;
  if(exInfo&&p0.neg)liveUpdate({ex:exInfo},'negative',trig);
  if(list[trig]&&LASTSEC&&LASTSEC.id===p0.id&&st==='result')drawFin(list[trig].c,p0.line);
@@ -1001,7 +1006,7 @@ function setBig(on){
  document.body.classList.toggle('big',on);$('#bigbtn').classList.toggle('on',on);$('#bigbtn').setAttribute('aria-pressed',on);
  const strip=$('#bigstrip'),big=$('#big');
  if(on){strip.prepend($('#finbox'));strip.insertBefore($('#fsbtn'),$('#bigexit'));strip.insertBefore($('#markbtn'),$('#bigexit'));strip.insertBefore($('#primary'),$('#bigexit'))}
- else{big.append($('#fsbtn'));big.append($('#finbox'));$('footer').append($('#markbtn'));$('footer').append($('#primary'));$('#time').style.fontSize=''}
+ else{big.append($('#finbox'));$('footer').append($('#fsbtn'));$('footer').append($('#markbtn'));$('footer').append($('#primary'));$('#time').style.fontSize=''}
  closePanels();renderControls();fitBig();
 }
 function fitBig(){
@@ -1030,13 +1035,14 @@ function updateCheck(){
 /* ---------- controls ---------- */
 function renderControls(){
  $$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
- $('#mtone').style.display=S.mode==='manual'&&!(stream&&st==='run')?'flex':'none';$('#mtonechk').checked=!!S.manualTone;
- const bn=S.mode==='manual'&&S.manualTone&&S.output==='bt';$('#btnote').style.display=bn?'flex':'none';$('#btnoteval').textContent=S.btDelay;
+ const setup=!stream||st==='ready'||st==='idle';$('#modes').style.display=setup?'':'none';
+ $('#mtone').style.display=S.mode==='manual'&&setup?'flex':'none';$('#mtonechk').checked=!!S.manualTone;
+ const bn=setup&&S.mode==='manual'&&S.manualTone&&S.output==='bt';$('#btnote').style.display=bn?'flex':'none';$('#btnoteval').textContent=S.btDelay;
  const p=$('#primary');let label,go=false;
  if(!stream)label='Start Camera';
  else if(S.mode==='manual'){if(st==='ready'){label='Start';go=true}else if(st==='idle')label='Start';else label='Next'}
  else label=(st==='ready'||st==='idle')?'Start Auto':'Pause';
- p.textContent=label;p.classList.toggle('go',go);
+ p.textContent=label;p.classList.toggle('go',go);p.classList.toggle('cam',!stream);
  $('#drawline').disabled=st==='run'||st==='mark';
  $('#fsbtn').classList.toggle('show',!!LASTSEC&&!LASTSEC.marked&&(st==='result'||(st==='wait'&&FS.watch)));
  $('#markbtn').classList.toggle('show',!!stream&&st==='run');
@@ -1128,6 +1134,15 @@ $('#clipneg').onclick=()=>{
  $('#clip').classList.remove('open');renderControls();
 };
 $('#fsbtn').onclick=falseStop;
+/* Delete Rep: forget this rep entirely; teaches the profile nothing */
+$('#clipdel').onclick=async()=>{
+ const id=CLID,c=CL,isCur=LASTSEC&&LASTSEC.id===id;
+ const pc=pendingClips.find(x=>x.id===id);if(pc)pc.del=true;
+ LOG=LOG.filter(r=>r.id!==id);saveLog();renderLog();CLIPS.delete(id);if(LAST===id)LAST=null;
+ $('#clip').classList.remove('open');
+ if(isCur){LASTSEC=null;endFalseStop();if(S.mode==='auto'&&autoOn)waitNext();else ready()}else renderControls();
+ if(c&&c.ex){const x=c.ex;await x.prom;await idb.del('ex:'+x.pid+':'+x.id);const l=(await exList(x.pid)).filter(m=>m.id!==x.id);await setExList(x.pid,l);markDirty()}
+};
 $('#markbtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const n=performance.now(),ts=e.timeStamp;markFinish(ts>0&&ts<=n&&n-ts<500?ts:n)});
 $('#clipreset').onclick=()=>{ci=CL.orig.trig;applyFrame(ci,false);showClip()};
 function refreshFin(){
@@ -1154,7 +1169,7 @@ function renderProfiles(){
  const on=!!(p&&p.learn);$('#plearn').classList.toggle('on',on);$('#plearn').textContent=on?'● Learning':'Not learning';$('#plearn').setAttribute('aria-pressed',on);
  $('#proflist').innerHTML=[{id:'standard',name:'Standard',note:'never changes'}].concat(PROFILES.map(x=>({id:x.id,name:x.name,note:[x.learn?'learning':'',x.trained&&x.useModel!==false?'trained':''].filter(Boolean).join(' · ')}))).map(x=>`<label><input type="radio" name="prof" value="${esc(x.id)}" ${x.id===S.profile?'checked':''}>${esc(x.name)}<small>${x.note}</small></label>`).join('');
  $$('#proflist input').forEach(r=>r.onchange=()=>{S.profile=r.value;save();renderProfiles();loadModel();$('#pmsg').textContent=''});
- $('#plearnchk').checked=on;$('#pren').disabled=!p;$('#plib').disabled=!p;
+ $('#plearnchk').checked=on;$('#pguide').style.display=p?'':'none';$('#pcount').textContent='';if(p)exList(p.id).then(l=>{if(curProf()===p){const n=l.filter(x=>!x.excluded).length;$('#pcount').textContent=n+(n===1?' example':' examples')+' · about 20–30 to learn well'}});$('#pren').disabled=!p;$('#plib').disabled=!p;
  $('#ptrain').disabled=!p;$('#pusemodel').disabled=!(p&&p.trained);$('#pusemodel').checked=!!(p&&p.trained&&p.useModel!==false);
  $('#pmodel').textContent=!p?'Standard uses fixed rules and never learns.':p.trained?reportText(p.trained)+(p.useModel===false?' (Model is off.)':''):'Not trained yet. Add examples (Learn, or Train… with videos), then press Train Now.';
 }
