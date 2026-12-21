@@ -28,13 +28,16 @@ header h1{font-size:16px;margin:0 auto 0 2px;font-weight:700;white-space:nowrap}
 header{gap:6px!important;padding:8px 8px!important}
 header button{padding:0 9px;font-size:14px}
 #detbox{display:flex;align-items:center;gap:6px;margin:0 10px 8px;padding:4px 6px 4px 12px;border:1px solid #333;border-radius:12px;background:#0d0d0d}
-#detbox .dl{font-size:13px;color:var(--dim);font-weight:600}
-#detflash{font-size:13px;font-weight:700;color:var(--acc);opacity:0;transition:opacity .3s;white-space:nowrap}
+#detbox .dl{font-size:12px;color:var(--dim);font-weight:600;flex:none}
+#detflash:empty{display:none}
+#detflash{flex:none;font-size:13px;font-weight:700;color:var(--acc);opacity:0;transition:opacity .3s;white-space:nowrap}
 #detflash.on{opacity:1}
 #detbox .dv{width:1px;align-self:stretch;background:#333;margin:6px 0}
 #detbox button{border:0;background:none;min-height:44px}
-#pchip{flex:1;text-align:left;font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#plearn{color:var(--dim);font-size:15px}
+#detbox #plearn{flex:none;padding:0 6px}
+#pchip{flex:1 1 auto;min-width:0;padding:0 6px;text-align:left;font-weight:700;font-size:16px;line-height:1.15}
+#pchip .pn{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#plearn{color:var(--dim);font-size:14px}
 #plearn.on{color:var(--go);font-weight:700}
 #stage{position:relative;overflow:hidden;background:#050505}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -50,17 +53,26 @@ button.fs{background:transparent;border:2px solid #ff5a5a;color:#ff7b7b;font-wei
 #fsbtn.show{display:inline-block}
 #finbox{display:none;pointer-events:auto;margin:6px auto 0;width:min(72vw,440px);cursor:pointer}
 body[data-st=result] #finbox.show{display:block}
-#fin{display:block;margin:0 auto;width:auto;max-width:100%;max-height:32vh;border:3px solid var(--go);border-radius:8px;background:#111}
+#fin{display:block;margin:0 auto;width:auto;max-width:100%;max-height:var(--finmax,32vh);border:3px solid var(--go);border-radius:8px;background:#111}
 #fincap{font-size:15px;color:#ddd;padding-top:4px}
 #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;max-width:calc(100% - 20px);text-align:center;font-size:17px;font-weight:700;color:var(--acc);pointer-events:none;background:#000c;border-radius:10px;padding:6px 12px}
 #hint:empty{display:none}
-#lockbtn{position:absolute;left:10px;bottom:10px;min-width:48px;min-height:48px;padding:0;font-size:22px;border-radius:12px;background:#000a;border:1px solid #444;z-index:2}
-#lockbtn.on{border-color:var(--acc);background:#2a2300}
+#lockbtn{position:absolute;left:10px;bottom:10px;min-height:44px;padding:0 12px;font-size:16px;font-weight:700;border-radius:22px;background:#000b;border:1.5px solid #555;color:#aaa;z-index:2;white-space:nowrap}
+#lockbtn.on{border-color:var(--acc);background:#2a2300;color:var(--acc)}
 #undobar{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:#111e;border:1px solid var(--acc);border-radius:12px;padding:4px 6px 4px 14px;font-weight:700;color:var(--ink);z-index:3}
 #undobar.on{display:flex}
 #undobar button{min-height:40px;background:var(--acc);color:#000;border-color:var(--acc);font-weight:800}
 #hint.err{color:#ff6b6b}
-footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
+#sndbar{display:none;margin:0 10px 6px;padding:5px 10px;border-radius:8px;background:#3a1010;border:1px solid #ff6b6b;color:#ffb3b3;font-size:14px;font-weight:700;text-align:center}
+#sndbar.on{display:block}
+.big #sndbar{margin:0;border-radius:0}
+footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:nowrap}
+footer .seg{flex:none}
+footer .seg button{padding:0 12px}
+#mtone{white-space:nowrap;flex:none}
+#btnote{flex:0 1 auto;min-width:0;line-height:1.15}
+#markbtn{display:none;flex:0 1 auto;min-width:0;min-height:64px;padding:0 10px;font-size:16px;line-height:1.1;font-weight:800;background:transparent;border:2px solid var(--blue);color:var(--blue)}
+#markbtn.show{display:inline-block}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:#161616}
 .seg button.on{background:var(--acc);color:#000;font-weight:700}
@@ -73,39 +85,42 @@ footer{display:flex;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap}
 .big #hint:not(.err){display:none}
 #bigstrip{display:none;align-items:center;gap:10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0b0b0b;border-top:1px solid #262626;height:clamp(96px,20vh,190px)}
 .big #bigstrip.on{display:flex}
-#bigstrip #finbox{margin:0;width:min(30vw,260px);height:100%;display:none;flex:none}
+#bigstrip #finbox{margin:0;width:auto;max-width:42vw;height:100%;display:none;flex:none}
 #bigstrip #finbox.show{display:flex;align-items:center}
-#bigstrip #fin{width:100%;height:auto;max-height:100%;max-width:100%;border-width:2px;object-fit:contain}
+#bigstrip #fin{width:auto;height:auto;max-height:100%;max-width:42vw;border-width:2px;object-fit:contain}
 #bigstrip #fincap{display:none}
 #bigstrip #fsbtn{margin:0}
 #bigstrip #primary{margin-left:auto}
 #bigexit{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:4;font-size:14px;min-height:44px;padding:0 14px;color:#bbb;background:#111;border-color:#333}
 #bigstrip #fsbtn{min-width:0;padding:0 12px;font-size:18px;flex:none}
 #bigstrip #primary{min-width:96px;flex:none}
-#primary{margin-left:auto;min-width:140px;min-height:64px;font-size:26px;font-weight:800}
+#bigstrip #markbtn{min-height:56px}
+#primary{margin-left:auto;min-width:110px;flex:none;min-height:64px;font-size:26px;font-weight:800}
 #primary.go{background:var(--go);border-color:var(--go);color:#000;flex:1;max-width:420px;min-height:88px;font-size:40px}
 </style>
 <div id="app">
 <header>
-  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.26</small></h1>
+  <h1>Line Timer <small style="font-weight:500;color:var(--dim);font-size:13px">v1.27</small></h1>
   <button data-p="cam">Camera</button>
   <button data-p="set">Settings</button>
   <button id="timesbtn">Times</button>
   <button id="bigbtn" aria-pressed="false">Big</button>
 </header>
 <div id="detbox"><span class="dl">Detection</span><button id="pchip" aria-haspopup="dialog">Standard ▾</button><span id="detflash"></span><span class="dv"></span><button id="plearn" aria-pressed="false">Not learning</button></div>
+<div id="sndbar" role="alert">Sound is off. Tap anywhere to turn it on.</div>
 <div id="stage">
   <video id="vid" playsinline muted autoplay></video>
   <canvas id="ov"></canvas>
   <div id="big"><div id="time">0.00</div><div id="msg">Tap Start camera</div><button id="fsbtn" class="fs">False Stop</button><div id="finbox"><canvas id="fin"></canvas><div id="fincap">Checking the finish…</div></div></div>
   <div id="hint"></div>
-  <button id="lockbtn" aria-label="Lock the line" aria-pressed="false">🔓</button>
+  <button id="lockbtn" aria-label="Lock the line" aria-pressed="false">🔓 Line</button>
   <div id="undobar" role="status"><span>Line moved</span><button id="undobtn">Undo</button></div>
 </div>
 <footer>
   <div class="seg" id="modes"><button data-m="manual">Manual</button><button data-m="auto">Auto</button></div>
-  <label id="mtone" style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600"><input type="checkbox" id="mtonechk" style="width:22px;height:22px;accent-color:var(--acc)">Play Start Tone</label>
-  <span id="btnote" style="display:none;font-size:13px;color:var(--acc);align-items:center;gap:4px">⚠ Bluetooth delay <b id="btnoteval"></b> ms · <button id="btedit" style="min-height:36px;padding:0 8px;background:none;border:0;color:var(--acc);text-decoration:underline;font-size:13px">Edit</button></span>
+  <label id="mtone" style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600"><input type="checkbox" id="mtonechk" style="width:22px;height:22px;accent-color:var(--acc)">Start Tone</label>
+  <span id="btnote" style="display:none;font-size:13px;color:var(--acc);align-items:center;gap:4px">⚠ BT delay <b id="btnoteval"></b>&nbsp;ms <button id="btedit" style="min-height:36px;padding:0 8px;background:none;border:0;color:var(--acc);text-decoration:underline;font-size:13px">Edit</button></span>
+  <button id="markbtn" aria-label="Mark the finish now">Mark Finish</button>
   <button id="primary" class="pri">Start Camera</button>
 </footer>
 <div id="bigstrip"><button id="bigexit" aria-label="Exit Big">Exit Big</button></div>
@@ -139,6 +154,9 @@ label.f input[type=checkbox]{width:26px;height:26px;justify-self:end}
 #loglist .t{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;width:4.2em}
 #loglist .best .t{color:var(--acc)}
 #loglist .m{color:var(--dim);font-size:14px;margin-right:auto}
+#loglist li>.m{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25;white-space:nowrap}
+#loglist li>.m span:last-child{color:var(--acc);min-height:1.25em}
+#loglist .fb{flex:none;width:86px;display:flex;justify-content:flex-end}
 #loglist .sel{display:flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;margin:0 -4px}
 #loglist .sel input{width:20px;height:20px;accent-color:var(--acc)}
 #loglist li.picked{background:#1d1d12}
@@ -563,11 +581,9 @@ function onAudio(e){
  level=Math.max(pk,level*0.85);
  if(hit>=0&&onsetCb){const cb=onsetCb;onsetCb=null;cb(t0+hit/sr*1000)}
 }
-function audioState(){
- if(!ctx)return;const h=$('#hint');
- if(ctx.state!=='running'){h.className='err';h.textContent='Sound is paused by the phone. Tap the screen to turn it back on.'}
- else if(h.textContent.startsWith('Sound is paused'))hint('');
-}
+/* sound paused by the phone: resume silently on the next tap; only warn when a sound is actually needed and can't play */
+function audioState(){if(ctx&&ctx.state==='running')$('#sndbar').classList.remove('on')}
+function needSound(){if(!ctx)return;if(ctx.state==='running')return;ctx.resume().then(audioState,()=>{});setTimeout(()=>{if(ctx.state!=='running')$('#sndbar').classList.add('on')},400)}
 function ensureAudio(){if(ctx&&ctx.state!=='running'){ctx.resume().then(audioState,audioState)}}
 document.addEventListener('pointerdown',ensureAudio,true);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(audioState,500)});
@@ -593,7 +609,7 @@ const VB={};
 async function decodeVoice(){for(const k in VOICE){try{const bin=atob(VOICE[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);VB[k]=trim(await decode(u.buffer))}catch(e){}}}
 const ONES=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'],TENS=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
 function speakTime(sec){
- const txt=sec.toFixed(2),[ip,fp]=txt.split('.'),n=+ip;
+ needSound();const txt=sec.toFixed(2),[ip,fp]=txt.split('.'),n=+ip;
  if(n>99||!ctx){say(txt);return}
  const w=n<20?[ONES[n]]:(n%10?[TENS[Math.floor(n/10)],ONES[n%10]]:[TENS[n/10]]);
  w.push('point',ONES[+fp[0]],ONES[+fp[1]]);
@@ -751,7 +767,7 @@ function ready(){
 function startAuto(){autoOn=true;stopPicking();waitNext()}
 function waitNext(){cancelAll();$('#finbox').classList.remove('show');nextAuto=performance.now()+S.autoGap*1000;setState('wait','Take your mark in…')}
 async function startSeq(){
- if(!ctx)return;const my=++seqId;
+ if(!ctx)return;const my=++seqId;needSound();
  setState('mark','Take your mark');
  await sayMark();
  if(my!==seqId||st!=='mark')return;
@@ -766,29 +782,35 @@ function afterResult(){
 }
 /* False Stop: after every stop the clock keeps counting and the line keeps being watched in the background */
 const FS={watch:false,found:null};
-function finish(tf,check){
- const id=Date.now()+Math.floor(Math.random()*1000),rec={id,tf,check,sec:Math.max(0,(tf-startPerf)/1000),firstT:det.first};
+function finish(tf,check,marked){
+ const id=Date.now()+Math.floor(Math.random()*1000),rec={id,tf,check,marked:!!marked,sec:Math.max(0,(tf-startPerf)/1000),firstT:det.first};
  det.cnt=0;det.needClear=true;det.clearN=0;det.needT=performance.now();det.minOcc=occL;det.minReach=L&&L.Z?L.Z.reach:0;det.occHist=[];
  const bg=st!=='run';
  if(bg&&FS.found){return}
- pendingClips.push({id,firstT:det.first,start:startPerf,cam:S.cam,line:S.line.slice(),after:fc+AFTER,bg,sec:rec.sec});
+ pendingClips.push({id,firstT:det.first,start:startPerf,cam:S.cam,line:S.line.slice(),after:fc+AFTER,bg,sec:rec.sec,marked:!!marked});
  if(bg){FS.found=rec;return}
- FS.watch=true;FS.found=null;
+ FS.watch=!marked;FS.found=null;
  showResult(rec);
+}
+/* Mark Finish: the detector missed it, so the tap stops the clock; the nearest camera frame becomes the finish frame */
+function markFinish(ts){
+ if(st!=='run')return;
+ let best=0,bd=1e9;for(let i=0;i<RING;i++){const t=ringT[i];if(t>0&&t>=startPerf){const d=Math.abs(t-ts);if(d<bd){bd=d;best=t}}}
+ det.first=best||ts;finish(ts,false,true);
 }
 function showResult(rec){
  const {id,sec,check}=rec,day=new Date().toDateString();
- LASTSEC={id,sec};
+ LASTSEC={id,sec,marked:!!rec.marked};
  $('#time').textContent=sec.toFixed(2);
  $('#finbox').classList.add('show');$('#fincap').textContent='Checking the finish…';
- const fcv=$('#fin');fcv.width=W;fcv.height=H;const fx=fcv.getContext('2d');fx.fillStyle='#111';fx.fillRect(0,0,W,H);
+ const fcv=$('#fin');fcv.width=W;fcv.height=H;const fx=fcv.getContext('2d');fx.fillStyle='#111';fx.fillRect(0,0,W,H);requestAnimationFrame(fitFin);
  const c=CLIPS.get(id);if(c&&c.ready){const im=new Image();im.onload=()=>drawFin(im,c.line);im.src=c.frames[c.trig].u}
  if(S.hist){
   const todays=LOG.filter(r=>r.day===day).map(r=>r.sec),best=!todays.length||sec<Math.min(...todays);
-  LOG.unshift({id,day,sec:+sec.toFixed(3),at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),det:S.det,check:!!check});
+  LOG.unshift({id,day,sec:+sec.toFixed(3),at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),det:S.det,check:!!check,mark:!!rec.marked});
   saveLog();renderLog();
-  setState('result',(best?'Best today!':'Best today '+Math.min(...todays).toFixed(2))+(check?' · Check this one':''));
- }else setState('result',check?'Check this one':'');
+  setState('result',(best?'Best today!':'Best today '+Math.min(...todays).toFixed(2))+(rec.marked?' · Marked by you':check?' · Check this one':''));
+ }else setState('result',rec.marked?'Marked by you':check?'Check this one':'');
  if(S.announce)speakTime(sec);
  afterResult();
 }
@@ -809,10 +831,18 @@ function falseStop(){
   showResult(f);setMsg('False stop removed. '+$('#msg').textContent);
  }else{$('#finbox').classList.remove('show');LASTSEC=null;setState('run','False stop removed. Still timing…')}
 }
+function fitFin(){
+ if(document.body.classList.contains('big'))return;
+ const fb=$('#finbox'),stg=$('#stage');if(!fb.classList.contains('show'))return;
+ const top=$('#fin').getBoundingClientRect().top,bot=stg.getBoundingClientRect().bottom,cap=$('#fincap').offsetHeight||24;
+ const room=Math.max(60,Math.floor(bot-top-cap-14));document.documentElement.style.setProperty('--finmax',room+'px');
+}
+window.addEventListener('resize',()=>setTimeout(fitFin,50));
 function drawFin(src,line,sec){
  const c=$('#fin'),g=c.getContext('2d');c.width=W;c.height=H;g.drawImage(src,0,0,W,H);
  g.strokeStyle='#2ee66b';g.lineWidth=2.5;g.beginPath();g.moveTo(line[0]*W,line[1]*H);g.lineTo(line[2]*W,line[3]*H);g.stroke();
  $('#fincap').textContent='The frame that stopped the clock. Tap to check or adjust.';
+ fitFin();
 }
 function buildClip(p0){
  const list=[],lp=curProf(),learn=!!(lp&&lp.learn);
@@ -833,13 +863,14 @@ function buildClip(p0){
 
 /* save a live finish to the active profile's library (frames around the finish, full + same-view) */
 function liveSave(p,list,trig,p0){
+ const lab=p0.marked?'missed':'confirmed';
  const lo=Math.max(0,trig-24),hi=Math.min(list.length-1,trig+8),Lx=L,line=p0.line.slice(),side=S.side;
  const info={pid:p.id,id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),lo,hi,prom:null};
  const full=[],can=[];for(let i=lo;i<=hi;i++){full.push(list[i].c.toDataURL('image/jpeg',0.6));can.push(canonFrame(list[i].c,Lx,W,H))}
- const ex={id:info.id,pid:p.id,label:'confirmed',source:'live',mode:S.mode,checked:S.mode==='manual',excluded:false,
+ const ex={id:info.id,pid:p.id,label:lab,source:'live',mode:S.mode,checked:S.mode==='manual'||!!p0.marked,excluded:false,
   file:'Live '+new Date().toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),mediaTime:(p0.firstT-p0.start)/1000,created:Date.now(),
   frames:can,full,labelIdx:trig-lo,detIdx:trig-lo,line,side,thumb:null,settings:{det:S.det,longBody:S.longBody,longLen:S.longLen,skinOnly:S.skinOnly}};
- ex.thumb=makeThumb(list[trig].c,line,'confirmed');
+ ex.thumb=makeThumb(list[trig].c,line,lab);
  info.prom=(async()=>{await idb.set('ex:'+p.id+':'+ex.id,ex);const l=await exList(p.id);l.push(metaOf(ex));await setExList(p.id,l);markDirty()})();
  return info;
 }
@@ -915,7 +946,7 @@ function drawOverlay(){
 }
 /* line lock and undo */
 let UNDO=null,undoT=null;
-function renderLock(){const b=$('#lockbtn');b.textContent=S.lineLocked?'🔒':'🔓';b.classList.toggle('on',!!S.lineLocked);b.setAttribute('aria-pressed',!!S.lineLocked);b.setAttribute('aria-label',S.lineLocked?'Unlock the line':'Lock the line')}
+function renderLock(){const b=$('#lockbtn');b.textContent=S.lineLocked?'🔒 Line':'🔓 Line';b.classList.toggle('on',!!S.lineLocked);b.setAttribute('aria-pressed',!!S.lineLocked);b.setAttribute('aria-label',S.lineLocked?'Unlock the line':'Lock the line')}
 function rememberLine(){UNDO={line:S.line?S.line.slice():null,side:S.side}}
 function showUndo(what){const u=$('#undobar');u.querySelector('span').textContent=what;u.classList.add('on');clearTimeout(undoT);undoT=setTimeout(()=>u.classList.remove('on'),6000)}
 $('#undobtn').onclick=()=>{if(!UNDO)return;S.line=UNDO.line;S.side=UNDO.side;save();buildSamples();UNDO=null;$('#undobar').classList.remove('on');pts=[];hint('Line restored');setTimeout(()=>{if($('#hint').textContent==='Line restored')hint('')},1800)};
@@ -969,8 +1000,8 @@ let bigPeek=0;
 function setBig(on){
  document.body.classList.toggle('big',on);$('#bigbtn').classList.toggle('on',on);$('#bigbtn').setAttribute('aria-pressed',on);
  const strip=$('#bigstrip'),big=$('#big');
- if(on){strip.prepend($('#finbox'));strip.insertBefore($('#fsbtn'),$('#bigexit'));strip.insertBefore($('#primary'),$('#bigexit'))}
- else{big.append($('#fsbtn'));big.append($('#finbox'));$('footer').append($('#primary'));$('#time').style.fontSize=''}
+ if(on){strip.prepend($('#finbox'));strip.insertBefore($('#fsbtn'),$('#bigexit'));strip.insertBefore($('#markbtn'),$('#bigexit'));strip.insertBefore($('#primary'),$('#bigexit'))}
+ else{big.append($('#fsbtn'));big.append($('#finbox'));$('footer').append($('#markbtn'));$('footer').append($('#primary'));$('#time').style.fontSize=''}
  closePanels();renderControls();fitBig();
 }
 function fitBig(){
@@ -999,7 +1030,7 @@ function updateCheck(){
 /* ---------- controls ---------- */
 function renderControls(){
  $$('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
- $('#mtone').style.display=S.mode==='manual'?'flex':'none';$('#mtonechk').checked=!!S.manualTone;
+ $('#mtone').style.display=S.mode==='manual'&&!(stream&&st==='run')?'flex':'none';$('#mtonechk').checked=!!S.manualTone;
  const bn=S.mode==='manual'&&S.manualTone&&S.output==='bt';$('#btnote').style.display=bn?'flex':'none';$('#btnoteval').textContent=S.btDelay;
  const p=$('#primary');let label,go=false;
  if(!stream)label='Start Camera';
@@ -1007,7 +1038,8 @@ function renderControls(){
  else label=(st==='ready'||st==='idle')?'Start Auto':'Pause';
  p.textContent=label;p.classList.toggle('go',go);
  $('#drawline').disabled=st==='run'||st==='mark';
- $('#fsbtn').classList.toggle('show',!!LASTSEC&&(st==='result'||(st==='wait'&&FS.watch)));
+ $('#fsbtn').classList.toggle('show',!!LASTSEC&&!LASTSEC.marked&&(st==='result'||(st==='wait'&&FS.watch)));
+ $('#markbtn').classList.toggle('show',!!stream&&st==='run');
  if(typeof bigPeek!=='undefined')$('#bigstrip').classList.toggle('on',!(st==='run'||st==='mark')||performance.now()<bigPeek);
  const cb=$('header [data-p=cam]');if(cb)cb.style.display=stream?'none':'';$('#bigbtn').style.display=stream?'':'none';
 }
@@ -1042,7 +1074,7 @@ $('#pickcap').onclick=async()=>{if(!stream&&!await initMedia())return;closePanel
 /* ---------- history + finish frames ---------- */
 function renderLog(){
  const day=new Date().toDateString(),today=LOG.filter(r=>r.day===day),best=today.length?Math.min(...today.map(r=>r.sec)):null;
- $('#loglist').innerHTML=!S.hist?'<li class="m">History is off (Settings › Keep history).</li>':today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}${SEL.has(r.id)?' picked':''}"><label class="sel"><input type="checkbox" data-sel="${r.id}" aria-label="Select ${r.sec.toFixed(2)}" ${SEL.has(r.id)?'checked':''}></label><span class="t">${r.sec.toFixed(2)}</span><span class="m">#${today.length-i} · ${r.at}${r.adj?' · adjusted':''}${r.check&&!r.adj?' · check':''}</span>${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Frame</button>`:''}</li>`).join(''):'<li class="m">No times yet today.</li>';
+ $('#loglist').innerHTML=!S.hist?'<li class="m">History is off (Settings › Keep history).</li>':today.length?today.map((r,i)=>`<li class="${r.sec===best?'best':''}${SEL.has(r.id)?' picked':''}"><label class="sel"><input type="checkbox" data-sel="${r.id}" aria-label="Select ${r.sec.toFixed(2)}" ${SEL.has(r.id)?'checked':''}></label><span class="t">${r.sec.toFixed(2)}</span><span class="m"><span>#${today.length-i} · ${r.at}</span><span>${r.adj?'adjusted':r.mark?'marked':r.check?'check':''}</span></span><span class="fb">${CLIPS.has(r.id)&&CLIPS.get(r.id).ready?`<button data-clip="${r.id}">Frame</button>`:''}</span></li>`).join(''):'<li class="m">No times yet today.</li>';
  $$('[data-clip]').forEach(b=>b.onclick=()=>openClip(+b.dataset.clip));
  $$('[data-sel]').forEach(c=>c.onchange=()=>{const id=+c.dataset.sel;if(c.checked)SEL.add(id);else SEL.delete(id);c.closest('li').classList.toggle('picked',c.checked);clrArm=0;selLabel()});
  selLabel();
@@ -1096,6 +1128,7 @@ $('#clipneg').onclick=()=>{
  $('#clip').classList.remove('open');renderControls();
 };
 $('#fsbtn').onclick=falseStop;
+$('#markbtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const n=performance.now(),ts=e.timeStamp;markFinish(ts>0&&ts<=n&&n-ts<500?ts:n)});
 $('#clipreset').onclick=()=>{ci=CL.orig.trig;applyFrame(ci,false);showClip()};
 function refreshFin(){
  if(!(CL&&LASTSEC&&LASTSEC.id===CLID&&st==='result'))return;
@@ -1117,7 +1150,7 @@ function renderProfiles(){
  const sel=$('#rprof');sel.innerHTML='<option value="standard">Standard</option>'+PROFILES.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
  sel.value=S.profile;const p=curProf();
  $('#rtrain').disabled=false;$('#rlib').disabled=!p;$('#rren').disabled=!p;$('#rdelp').disabled=!p;$('#rexp').disabled=!p;
- $('#pchip').textContent=(p?p.name:'Standard')+(p&&p.trained&&p.useModel!==false?' ★':'')+' ▾';
+ $('#pchip').innerHTML='<span class="pn">'+esc((p?p.name:'Standard')+(p&&p.trained&&p.useModel!==false?' ★':'')+' ▾')+'</span>';
  const on=!!(p&&p.learn);$('#plearn').classList.toggle('on',on);$('#plearn').textContent=on?'● Learning':'Not learning';$('#plearn').setAttribute('aria-pressed',on);
  $('#proflist').innerHTML=[{id:'standard',name:'Standard',note:'never changes'}].concat(PROFILES.map(x=>({id:x.id,name:x.name,note:[x.learn?'learning':'',x.trained&&x.useModel!==false?'trained':''].filter(Boolean).join(' · ')}))).map(x=>`<label><input type="radio" name="prof" value="${esc(x.id)}" ${x.id===S.profile?'checked':''}>${esc(x.name)}<small>${x.note}</small></label>`).join('');
  $$('#proflist input').forEach(r=>r.onchange=()=>{S.profile=r.value;save();renderProfiles();loadModel();$('#pmsg').textContent=''});
@@ -1188,6 +1221,7 @@ function trShow(mode){TR.mode=mode;const pick=mode==='pick'||mode==='end';
  $('#trgo').style.display=mode==='line'?'':'none';
  for(const id of ['#trpause','#trmark','#trredraw','#trskip'])$(id).style.display=mode==='play'||mode==='paused'?'':'none';
  $('#trpause').textContent=mode==='paused'?'Resume':'Pause';
+ if(mode==='pick')$('#trend').textContent='Close';else if(mode!=='end')$('#trend').textContent='End Session';
 }
 const pl=(n,a,b)=>n+' '+(n===1?a:b);
 function trStat(){const c=TR.counts;$('#trstat').textContent=`Video ${Math.min(TR.idx+1,TR.files.length)} of ${TR.files.length}${TR.files[TR.idx]?' · '+TR.files[TR.idx].name:''} · ${pl(c.reviewed,'crossing','crossings')} reviewed (${c.saved} saved, ${c.neg} not a crossing, ${c.missed} marked)`}
